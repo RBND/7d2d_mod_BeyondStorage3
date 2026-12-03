@@ -131,7 +131,7 @@ When you read this documentation you will see it mentions "Player crafted storag
 - **On**: Any unlocked or PIN-shared player-crafted storage in **range** (yours or an ally's) is part of your extended inventory.
 
 ### Additional clarifications
-- Something that a real player crafter is "Player crafted storage" (if it's an item you can store things in)
+- Something that a real player crafted is "Player crafted storage" (if it's an item you can store things in)
 - When you PLACE a crate, then the game records you as the player that placed it, but it doesn't mean you own the crate. This concept does not exist in the game.
 - However, the player that PLACES a crate is regarded as the "owner" by this mod for the purpose of determining if it's an allied storage item or not.
 
