@@ -17,7 +17,7 @@ public static class LootableHandler
     public static ItemStack[] GetAllSlotItems(TEFeatureStorage lootable)
     {
         var items = lootable?.ItemGrid?.items;
-        return items != null && items.Length > 0 ? items : [];
+        return items?.Length > 0 ? items : [];
     }
 
     /// <summary>

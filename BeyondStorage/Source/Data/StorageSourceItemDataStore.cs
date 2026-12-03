@@ -317,7 +317,7 @@ internal class StorageSourceItemDataStore
         for (int i = 0; i < itemList.Count; i++)
         {
             var stack = itemList[i];
-            if (stack != null && stack.count > 0)
+            if (stack?.count > 0)
             {
                 return true;
             }
@@ -357,7 +357,7 @@ internal class StorageSourceItemDataStore
         for (int i = 0; i < itemList.Count; i++)
         {
             var stack = itemList[i];
-            if (stack != null && stack.count > 0)
+            if (stack?.count > 0)
             {
                 return true; // Found at least one valid stack
             }
@@ -416,7 +416,7 @@ internal class StorageSourceItemDataStore
             for (int i = 0; i < stackCount; i++)
             {
                 var stack = stacks[i];
-                if (stack != null && stack.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
+                if (stack?.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
                 {
                     sample ??= stack;
                     totalCount += stack.count;
@@ -441,7 +441,7 @@ internal class StorageSourceItemDataStore
                 for (int i = 0; i < stackCount; i++)
                 {
                     var stack = stacks[i];
-                    if (stack != null && stack.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
+                    if (stack?.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
                     {
                         coalesced.Add(stack);
                     }
@@ -465,7 +465,7 @@ internal class StorageSourceItemDataStore
         for (int i = 0; i < itemList.Count; i++)
         {
             var stack = itemList[i];
-            if (stack != null && stack.count > 0)
+            if (stack?.count > 0)
             {
                 result += stack.count;
             }
@@ -620,7 +620,7 @@ internal class StorageSourceItemDataStore
             for (int i = 0; i < stacks.Count; i++)
             {
                 var stack = stacks[i];
-                if (stack != null && stack.count > 0)
+                if (stack?.count > 0)
                 {
                     count += stack.count;
                 }

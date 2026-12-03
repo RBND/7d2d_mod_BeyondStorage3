@@ -301,13 +301,13 @@ public static class WindowStateManager
         }
 
         var lootWindow = GetActiveStorageContainerWindow();
-        if (lootWindow != null && lootWindow.IsOpen && WorldTools.IsLootableOwnedByOtherPlayer(lootWindow.te))
+        if (lootWindow?.IsOpen == true && WorldTools.IsLootableOwnedByOtherPlayer(lootWindow.te))
         {
             return true;
         }
 
         var bagWindow = GetBagStorageWindow();
-        if (bagWindow != null && bagWindow.IsOpen && WorldTools.IsEntityOwnedByOtherPlayer(bagWindow.Entity))
+        if (bagWindow?.IsOpen == true && WorldTools.IsEntityOwnedByOtherPlayer(bagWindow.Entity))
         {
             return true;
         }

@@ -362,7 +362,7 @@ public static class ItemX
     public static ItemStack[] GetSlotsFromGrid(ItemStackGrid itemGrid)
     {
         var items = itemGrid?.items;
-        return items != null && items.Length > 0 ? items : [];
+        return items?.Length > 0 ? items : [];
     }
 
     #endregion

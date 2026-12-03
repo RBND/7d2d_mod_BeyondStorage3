@@ -72,13 +72,13 @@ public static class EntityHandler
     public static ItemStack[] GetAllSlotItems(Entity entity)
     {
         var items = entity?.bag?.ItemGrid?.items;
-        return items != null && items.Length > 0 ? items : [];
+        return items?.Length > 0 ? items : [];
     }
 
     public static ItemStack[] GetPlayerToolbeltAllSlotItems(EntityPlayerLocal player)
     {
         var items = player?.inventory?.ItemGrid?.items;
-        return items != null && items.Length > 0 ? items : [];
+        return items?.Length > 0 ? items : [];
     }
 
     /// <summary>

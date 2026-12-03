@@ -100,7 +100,7 @@ public static class StorageItemRemovalService
         for (int i = 0; i < itemStacks.Count; i++)
         {
             var stack = itemStacks[i];
-            if (stack != null && stack.count > 0 && filter.Contains(stack))
+            if (stack?.count > 0 && filter.Contains(stack))
             {
                 matchingStacks ??= new List<ItemStack>(4);
                 matchingStacks.Add(stack);

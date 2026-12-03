@@ -245,7 +245,7 @@ internal static class XUiC_ItemStack_Ext
         }
 
         // Handle Shift+Click logic (move stack between inventories)
-        if (preSnapshot != null && preSnapshot.IsValid && preSnapshot.IsStackPresent)
+        if (preSnapshot?.IsValid == true && preSnapshot.IsStackPresent)
         {
             // Because stacks will be merged using this method, and any overspill will be moved to the next available slot,
             // we can't reliably determine the exact slot where the stack ended up, so whether it's locked or not is not relevant.
