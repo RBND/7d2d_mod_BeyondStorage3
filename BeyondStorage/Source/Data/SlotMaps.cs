@@ -37,7 +37,7 @@ internal sealed class SlotMaps
         var items = slotData.AllSlots;
         if (items == null || items.Length == 0)
         {
-            return new SlotMaps(4);
+            return new();
         }
 
         var lockedSlots = slotData.LockedSlots;
@@ -46,7 +46,7 @@ internal sealed class SlotMaps
 
         if (scope == Storage.ItemScope.Loadout && !hasLocks)
         {
-            return new SlotMaps(4);
+            return new();
         }
 
         var maps = new SlotMaps(itemsLength);

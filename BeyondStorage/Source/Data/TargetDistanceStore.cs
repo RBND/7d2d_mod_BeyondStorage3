@@ -77,7 +77,7 @@ internal sealed class TargetDistanceStore
         if (maps == null)
         {
             ModLogger.DebugLog($"Cannot select slot map from scope {scope}. Changed to empty slot map as mitigation.");
-            return new SlotMaps(4);
+            return new();
         }
 
         return maps.Clone();
