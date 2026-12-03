@@ -88,14 +88,47 @@ public static class StorageItemRemovalService
 
         // Use the pre-classified consumable stacks from the data store — these are live references
         // to the original ItemStack objects, so count mutations apply directly to the underlying storage.
-        // Filter matching non-empty stacks first so we never copy or sort unrelated items in the source,
-        // then sort ascending by count so the smallest stacks are consumed first.
         var itemStacks = context.Sources.DataStore.GetItemStacksBySource(source);
         if (itemStacks.Count == 0)
         {
             return;
         }
 
+        var matchingStacks = GetMatchingStacks(itemStacks, filter);
+        if (matchingStacks == null)
+        {
+            return;
+        }
+
+        DrainMatchingStacks(matchingStacks, itemCanStack, ref stillNeeded, ignoreModdedItems, gameTrackedRemovedItems, methodName);
+
+        int removed = originalNeeded - stillNeeded;
+        //ModLogger.DebugLog($"{methodName}: {nameInfo.Abbrev} | Removed {removed} {itemName}, stillNeeded {stillNeeded}");
+
+        if (removed != 0)
+        {
+            context.Sources.DataStore.MarkStacksMutated();
+            source.MarkModified();
+        }
+
+#if DEBUG
+        if (stillNeeded < 0)
+        {
+            ModLogger.DebugLog($"{methodName}: stillNeeded after {nameInfo.Abbrev} should not be negative, but is {stillNeeded}");
+            stillNeeded = 0;
+        }
+#endif
+    }
+
+    /// <summary>
+    /// Collects the stacks in the source that match the filter, sorted ascending by count so the
+    /// smallest stacks are consumed first.
+    /// </summary>
+    /// <param name="itemStacks">All stacks held by the source.</param>
+    /// <param name="filter">The item filter the stacks have to match.</param>
+    /// <returns>The matching stacks, or null when the source holds nothing that matches.</returns>
+    private static List<ItemStack> GetMatchingStacks(List<ItemStack> itemStacks, UniqueItemTypes filter)
+    {
         List<ItemStack> matchingStacks = null;
         for (int i = 0; i < itemStacks.Count; i++)
         {
@@ -109,7 +142,7 @@ public static class StorageItemRemovalService
 
         if (matchingStacks == null)
         {
-            return;
+            return null;
         }
 
         if (matchingStacks.Count > 1)
@@ -117,6 +150,20 @@ public static class StorageItemRemovalService
             matchingStacks.Sort(static (a, b) => a.count.CompareTo(b.count));
         }
 
+        return matchingStacks;
+    }
+
+    /// <summary>
+    /// Drains the matching stacks from the source until nothing more is needed or the stacks run out.
+    /// </summary>
+    /// <param name="matchingStacks">The stacks matching the requested item, smallest count first.</param>
+    /// <param name="itemCanStack">Whether the item stacks, which decides how much is tracked per removal.</param>
+    /// <param name="stillNeeded">How many items are still needed; reduced by what was removed.</param>
+    /// <param name="ignoreModdedItems">Whether modded items are skipped.</param>
+    /// <param name="gameTrackedRemovedItems">The list removed items are reported to, if any.</param>
+    /// <param name="methodName">The calling method name for logging.</param>
+    private static void DrainMatchingStacks(List<ItemStack> matchingStacks, bool itemCanStack, ref int stillNeeded, bool ignoreModdedItems, IList<ItemStack> gameTrackedRemovedItems, string methodName)
+    {
         var stackLength = matchingStacks.Count;
         for (var iStack = 0; iStack < stackLength; iStack++)
         {
@@ -151,22 +198,5 @@ public static class StorageItemRemovalService
             int drained = SlotMutation.Drain(stack, countToRemove, itemCanStack);
             stillNeeded -= drained;
         }
-
-        int removed = originalNeeded - stillNeeded;
-        //ModLogger.DebugLog($"{methodName}: {nameInfo.Abbrev} | Removed {removed} {itemName}, stillNeeded {stillNeeded}");
-
-        if (removed != 0)
-        {
-            context.Sources.DataStore.MarkStacksMutated();
-            source.MarkModified();
-        }
-
-#if DEBUG
-        if (stillNeeded < 0)
-        {
-            ModLogger.DebugLog($"{methodName}: stillNeeded after {nameInfo.Abbrev} should not be negative, but is {stillNeeded}");
-            stillNeeded = 0;
-        }
-#endif
     }
 }
