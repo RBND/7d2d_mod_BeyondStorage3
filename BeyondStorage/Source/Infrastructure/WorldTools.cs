@@ -112,8 +112,12 @@ public static class WorldTools
             return false;
         }
 
-        // Only restrict player-placed storage containers (crates/safes/etc.).
-        // Workstations and dew collectors do not track an individual owner in vanilla 7D2D.
+        // Scope this check to storage containers (crates, safes, etc.). The TEFeatureStorage filter
+        // is what excludes everything else, not the owner comparison below: doors, land claims,
+        // workstations and dew collectors are separate tile entity features and never reach it.
+        // Workstations and dew collectors also carry no owner of their own - TileEntityWorkstation
+        // and TileEntityCollector derive from TileEntity, and only TileEntityComposite records an
+        // Owner for player-placed blocks.
         if (!tileEntity.TryGetSelfOrFeature(out TEFeatureStorage storage) || storage == null)
         {
             return false;
