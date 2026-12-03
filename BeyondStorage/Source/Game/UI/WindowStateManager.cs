@@ -290,12 +290,12 @@ public static class WindowStateManager
     }
 
     /// <summary>
-    /// Returns true when <see cref="ModConfig.AllowAlliedStorage"/> is false and the player currently
+    /// Returns true when <see cref="ModConfig.IncludeAlliedStorage"/> is false and the player currently
     /// has another player's storage container, vehicle, or drone window open.
     /// </summary>
     internal static bool IsOtherPlayerStorageOrVehicleOpenRestricted()
     {
-        if (ModConfig.AllowAlliedStorage())
+        if (ModConfig.IncludeAlliedStorage())
         {
             return false;
         }

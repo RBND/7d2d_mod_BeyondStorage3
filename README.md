@@ -40,7 +40,7 @@ The compiled and packaged mod is available from:
 
 The mod can be configured by editing the `modconfig.json` file in the `Mods/BeyondStorage3` folder.
 
-By default (`allowAlliedStorage` set to `false` / Off), remote crafting, repairing, reloading, and Smart Push/Pull only work with storage crates, vehicles, and drones that you own, even if another player's crate is unlocked or shares a PIN. You can still open unlocked or PIN-shared containers in person like normal. Set `allowAlliedStorage` to `true` (or On in Gears) if you want shared remote access with allies and party members.
+By default (`includeAlliedStorage` set to `false` / Off), remote crafting, repairing, reloading, and Smart Push/Pull only work with storage crates, vehicles, and drones that you own, even if another player's crate is unlocked or shares a PIN. You can still open unlocked or PIN-shared containers in person like normal. Set `includeAlliedStorage` to `true` (or On in Gears) if you want shared remote access with allies and party members.
 
 Please refer to the mod [README.md](https://github.com/superguru/7d2d_mod_BeyondStorage3/blob/master/BeyondStorage/ModPackage/Docs/README.md) file for details of the configuration options.
 
@@ -66,5 +66,8 @@ This mod is licensed under the [Apache-2.0 License](https://www.apache.org/licen
 - [gazorper](https://next.nexusmods.com/profile/gazorper/mods) for the Beyond Storage 3 mod
 - For v2.5.x mod series: Compatibility code copied (with permission) from Jakmeister999's Enhanced HUD (V2.3) mod
 - The 7 Days to Die community for their support and contributions
+
+## Contributors
+- [RobotsNeverDie](https://github.com/RBND/) for the include
 
 *** GITHUB REPO PAGE aka SOLUTION `README.md` EOF ***

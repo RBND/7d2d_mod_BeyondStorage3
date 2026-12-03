@@ -12,7 +12,7 @@ Items that exist in any of these places are now added to your Backpack and Toolb
 1. Drones
 2. Collectors, such as Apiaries, Dew Collectors, Chicken Coops, modded collectors
 3. Workstations like Campfire, Forge, Dew Collector, Apiary, Workbench, Chem Station, Cement Mixer, and so on, including community workstations (working ones found in the wild), and modded workstations
-4. Containers like crates, and player crafted things like refrigerators, wall safes, lockers, etc. that you crafted and placed (or an ally crafted, if `allowAlliedStorage` is turned On).
+4. Containers like crates, and player crafted things like refrigerators, wall safes, lockers, etc. that you crafted and placed (or an ally crafted, if `includeAlliedStorage` is turned On).
 5. Vehicles like Bicycle, 4x4, Minibike, Motorcycle, Gyrocopter, and so on. All modded vehicles also work.
 
 This is the order in which items are Consumed from, too, so Backpack and Toolbelt items are used first, just like in the base game, and after that Drones, then Collectors, etc.
@@ -125,7 +125,7 @@ The Useables window refreshes automatically whenever any inventory in the game c
 ## Multiplayer Explained
 In vanilla 7 Days to Die, unlocked crates and safes can be opened physically by anyone, even if you crafted and placed them. Only Vehicles and Drones restrict physical access to their owner by default (unless unlocked or PIN-shared).
 
-When you read this documentation you will see it mentions "Player crafted storage", and in multiplayer there are two modes depending on the `allowAlliedStorage` setting:
+When you read this documentation you will see it mentions "Player crafted storage", and in multiplayer there are two modes depending on the `includeAlliedStorage` setting:
 
 - **Off (Default)**: Beyond Storage 3 checks the recorded owner on each crate, safe, vehicle, and drone. You only remotely craft from, repair from, reload from, or Smart Push/Pull with storage you own, even if an ally's crate is unlocked or shares a PIN. Walking up and opening containers in person still works just like vanilla.
 - **On**: Any unlocked or PIN-shared player-crafted storage in **range** (yours or an ally's) is part of your extended inventory.
@@ -142,13 +142,13 @@ Enemies - players who are not Allies - don't spawn there at any time.
 Also, Land Claim Blocks prevent enemy damage to your Ally group's blocks.
 
 ### So what can you do to prevent your friend from using items in "your" storage?
-1. Keep `allowAlliedStorage` **Off** (the default) so allies cannot remotely pull from or push to your crates or vehicles through Beyond Storage 3.
+1. Keep `includeAlliedStorage` **Off** (the default) so allies cannot remotely pull from or push to your crates or vehicles through Beyond Storage 3.
 2. Lock your storage **with a PIN** and don't share the PIN, so allies cannot open it physically either.
 3. Move the storage out of range, or Disable it from the Inventory Network (which removes it from everyone's extended inventory, including yours).
 4. Do not ally with that player if you don't want to share base access.
 
 ### Short Summary about Multiplayer storage
-Anyone can physically open an unlocked crate in vanilla, while Vehicles and Drones are private unless unlocked or PIN-shared. Beyond Storage 3 keeps remote access owner-only by default (`allowAlliedStorage` Off), and can be switched On in Gears, `modconfig.json`, or `bssetconfig` if your group wants shared remote storage.
+Anyone can physically open an unlocked crate in vanilla, while Vehicles and Drones are private unless unlocked or PIN-shared. Beyond Storage 3 keeps remote access owner-only by default (`includeAlliedStorage` Off), and can be switched On in Gears, `modconfig.json`, or `bssetconfig` if your group wants shared remote storage.
 
 ## Console and Config
 
@@ -186,7 +186,7 @@ The mod can also be configured by editing `Mods/BeyondStorage3/modconfig.json`
 |                           |         | belonging to allies                                        |
 |                           |         | Only works if includeVehicles is On                        |
 +---------------------------+---------+------------------------------------------------------------+
-| allowAlliedStorage        | Off     | When Off, only remotely access crates, vehicles, and       |
+| includeAlliedStorage      | Off     | When Off, only remotely access crates, vehicles, and       |
 |                           |         | drones you own (even if unlocked or PIN-shared).           |
 |                           |         | Physical opening stays vanilla.                            |
 +---------------------------+---------+------------------------------------------------------------+

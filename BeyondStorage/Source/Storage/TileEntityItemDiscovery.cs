@@ -113,7 +113,7 @@ internal static class TileEntityItemDiscovery
 
     /// <summary>
     /// Returns true if the tile entity is excluded because another player holds a lock on it, or
-    /// because it belongs to another player while the allied storage option is off.
+    /// because it belongs to another player while the include allied storage option is off.
     /// </summary>
     /// <param name="tileEntity">The tile entity being evaluated.</param>
     /// <param name="state">The processing state for the current discovery pass.</param>
@@ -129,7 +129,7 @@ internal static class TileEntityItemDiscovery
             }
         }
 
-        if (!state.Config.AllowAlliedStorage &&
+        if (!state.Config.IncludeAlliedStorage &&
             WorldTools.IsTileEntityOwnedByOtherPlayer(tileEntity, state.World.InternalLocalUserIdentifier))
         {
             return true;

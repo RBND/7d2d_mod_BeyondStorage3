@@ -29,9 +29,9 @@ internal static class GearsSettingsRegistry
                 c => c.allowPushToAlliedVehicles,
                 (c, v) => c.allowPushToAlliedVehicles = v),
             GearsSettingFactory.Bool(
-                nameof(ModConfig.AllowAlliedStorage),
-                c => c.allowAlliedStorage,
-                (c, v) => c.allowAlliedStorage = v),
+                nameof(ModConfig.IncludeAlliedStorage),
+                c => c.includeAlliedStorage,
+                (c, v) => c.includeAlliedStorage = v),
             GearsSettingFactory.Bool(
                 nameof(ModConfig.ShowUseables),
                 c => c.showUseables,

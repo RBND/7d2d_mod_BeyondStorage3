@@ -5,7 +5,7 @@
     "includeDrones": true,
     "includeVehicles": true,
     "allowPushToAlliedVehicles": true,
-    "allowAlliedStorage": false,
+    "includeAlliedStorage": false,
     "showUseables": true,
     "isDebug": false
 }

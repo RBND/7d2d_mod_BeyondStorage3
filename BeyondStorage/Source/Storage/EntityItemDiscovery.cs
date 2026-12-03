@@ -126,7 +126,7 @@ internal static class EntityItemDiscovery
             return false;
         }
 
-        if (!state.Config.AllowAlliedStorage)
+        if (!state.Config.IncludeAlliedStorage)
         {
             return vehicle.LocalPlayerIsOwner();
         }

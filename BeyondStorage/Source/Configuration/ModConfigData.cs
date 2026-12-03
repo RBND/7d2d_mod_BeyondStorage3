@@ -47,8 +47,8 @@ public class ModConfigData
     /// When false, remote storage discovery and Smart Push/Pull are restricted to storage containers,
     /// vehicles, and drones owned by the local player (even if unlocked or PIN-shared).
     /// </summary>
-    [JsonProperty(nameof(allowAlliedStorage))]
-    public bool allowAlliedStorage = false;
+    [JsonProperty(nameof(includeAlliedStorage))]
+    public bool includeAlliedStorage = false;
 
     // ========== Useables =========
     /// <summary>

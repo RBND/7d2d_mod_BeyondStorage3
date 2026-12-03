@@ -48,7 +48,7 @@ public class NetPackageBeyondStorageConfig : NetPackage
         binaryWriter.Write(ModConfig.ClientConfig.includeDrones);
         binaryWriter.Write(ModConfig.ClientConfig.includeVehicles);
         binaryWriter.Write(ModConfig.ClientConfig.allowPushToAlliedVehicles);
-        binaryWriter.Write(ModConfig.ClientConfig.allowAlliedStorage);
+        binaryWriter.Write(ModConfig.ClientConfig.includeAlliedStorage);
     }
 
     private bool ReadBool(PooledBinaryReader reader)
@@ -129,7 +129,7 @@ public class NetPackageBeyondStorageConfig : NetPackage
         ModConfig.ServerConfig.includeDrones = ReadBool(reader);
         ModConfig.ServerConfig.includeVehicles = ReadBool(reader);
         ModConfig.ServerConfig.allowPushToAlliedVehicles = ReadBool(reader);
-        ModConfig.ServerConfig.allowAlliedStorage = sentBoolCount >= BoolCount && ReadBool(reader);
+        ModConfig.ServerConfig.includeAlliedStorage = sentBoolCount >= BoolCount && ReadBool(reader);
 
         // Apply config versioning and migration to server config
         ModConfig.ServerConfig.version = CurrentNetConfigVersion;
@@ -154,7 +154,7 @@ public class NetPackageBeyondStorageConfig : NetPackage
         ModLogger.DebugLog($"ModConfig.ServerConfig.range {ModConfig.ServerConfig.range}");
         ModLogger.DebugLog($"ModConfig.ServerConfig.includeDrones {ModConfig.ServerConfig.includeDrones}");
         ModLogger.DebugLog($"ModConfig.ServerConfig.includeVehicles {ModConfig.ServerConfig.includeVehicles}");
-        ModLogger.DebugLog($"ModConfig.ServerConfig.allowAlliedStorage {ModConfig.ServerConfig.allowAlliedStorage}");
+        ModLogger.DebugLog($"ModConfig.ServerConfig.includeAlliedStorage {ModConfig.ServerConfig.includeAlliedStorage}");
 #endif
     }
 

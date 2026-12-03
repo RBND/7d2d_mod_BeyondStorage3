@@ -17,7 +17,7 @@ public sealed class ConfigSnapshot
     {
         get;
     }
-    public bool AllowAlliedStorage
+    public bool IncludeAlliedStorage
     {
         get;
     }
@@ -47,7 +47,7 @@ public sealed class ConfigSnapshot
         // ========== Source selection / eligibility =========
         Range = ModConfig.Range();
         AllowPushToAlliedVehicles = ModConfig.AllowPushToAlliedVehicles();
-        AllowAlliedStorage = ModConfig.AllowAlliedStorage();
+        IncludeAlliedStorage = ModConfig.IncludeAlliedStorage();
         IncludeDrones = ModConfig.IncludeDrones();
         IncludeVehicles = ModConfig.IncludeVehicles();
 

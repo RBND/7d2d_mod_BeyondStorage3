@@ -498,10 +498,10 @@ public static class ModConfig
         return ServerUtils.HasServerConfig ? serverValue : clientValue;
     }
 
-    public static bool AllowAlliedStorage()
+    public static bool IncludeAlliedStorage()
     {
-        bool serverValue = ServerConfig.allowAlliedStorage;
-        bool clientValue = ClientConfig.allowAlliedStorage;
+        bool serverValue = ServerConfig.includeAlliedStorage;
+        bool clientValue = ClientConfig.includeAlliedStorage;
 
         return ServerUtils.HasServerConfig ? serverValue : clientValue;
     }

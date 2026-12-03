@@ -209,7 +209,7 @@ internal static class XUiC_LootWindow_Ext
 
             case "bs_is_any_loot_window_open":
                 bool showLootPush = WindowStateManager.IsAnyLootWindowOpen()
-                    && (ModConfig.AllowAlliedStorage() || !WorldTools.IsLootableOwnedByOtherPlayer(__instance?.te));
+                    && (ModConfig.IncludeAlliedStorage() || !WorldTools.IsLootableOwnedByOtherPlayer(__instance?.te));
                 _value = showLootPush ? "true" : "false";
                 __result = true;  // This means that the binding name was a known one and we've set the value to whatever the binding resolves to
                 return false; // Skip original method
