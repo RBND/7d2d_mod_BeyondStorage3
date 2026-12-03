@@ -9,7 +9,7 @@ namespace BeyondStorage.Data;
 /// </summary>
 internal sealed class SlotMaps
 {
-    internal const int DEFAULT_ITEMTYPES_CAPACITY = 16;
+    internal const int DEFAULT_ITEMTYPES_CAPACITY = 96;
 
     private readonly int _itemListCapacity;
 
@@ -21,7 +21,7 @@ internal sealed class SlotMaps
 
     internal SlotMaps(int itemListCapacity)
     {
-        _itemListCapacity = Math.Min(Math.Max(itemListCapacity, 4), DEFAULT_ITEMTYPES_CAPACITY);
+        _itemListCapacity = Math.Max(itemListCapacity, DEFAULT_ITEMTYPES_CAPACITY);
 
         _filled = new Dictionary<int, List<ItemStack>>(_itemListCapacity);
         _partial = new Dictionary<int, List<ItemStack>>(_itemListCapacity);
