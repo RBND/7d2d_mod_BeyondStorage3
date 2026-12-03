@@ -17,20 +17,43 @@ public static class ItemCraft
     /// <returns>The modified list (for methods that return), or null if void method</returns>
     private static List<ItemStack> AddStorageStacksToList(List<ItemStack> stacks, string methodName, bool shouldReturnInput = true)
     {
+        // What to hand back when the input cannot be processed: the caller's list, or nothing.
+        List<ItemStack> failureResult = shouldReturnInput ? stacks : null;
+
         if (stacks == null)
         {
             // Looks like there can be ghost containers, just like there can be those trees that are visible but not interactable after chopping them down
             ModLogger.DebugLog($"{methodName}: called with null items{(shouldReturnInput ? "" : ", doing nothing")}");
-            return shouldReturnInput ? stacks : null;
+            return failureResult;
         }
 
         if (!ValidationHelper.ValidateStorageContext(methodName, out StorageContext context))
         {
             ModLogger.DebugLog($"{methodName}: Failed to create StorageContext{(shouldReturnInput ? ", returning the input stacks as is" : ", doing nothing")}");
-            return shouldReturnInput ? stacks : null;
+            return failureResult;
         }
 
         // Fast in-place purge of invalid player stacks without expensive item name lookups
+        PurgeInvalidPlayerStacks(stacks);
+
+        var storageStacks = context.GetCoalescedCraftingStacks();
+        stacks.AddRange(storageStacks);
+
+        return stacks;
+    }
+
+    /// <summary>
+    /// Removes invalid player stacks from the list in-place.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately not <see cref="ItemX.PurgeInvalidItemStacks"/>: that helper also rejects stacks whose
+    /// item name cannot be resolved, which costs an item name lookup for every stack. It also treats a
+    /// negative item type as valid, while player stacks must have a type above
+    /// <see cref="UniqueItemTypes.EMPTY"/>.
+    /// </remarks>
+    /// <param name="stacks">The list of player stacks to purge (modified in-place).</param>
+    private static void PurgeInvalidPlayerStacks(List<ItemStack> stacks)
+    {
         for (int i = stacks.Count - 1; i >= 0; i--)
         {
             var stack = stacks[i];
@@ -39,11 +62,6 @@ public static class ItemCraft
                 stacks.RemoveAt(i);
             }
         }
-
-        var storageStacks = context.GetCoalescedCraftingStacks();
-        stacks.AddRange(storageStacks);
-
-        return stacks;
     }
 
     // Used By:
