@@ -42,8 +42,7 @@ internal sealed class SlotMaps
 
         var lockedSlots = slotData.LockedSlots;
         var itemsLength = items.Length;
-        var lockedLength = lockedSlots?.Length ?? 0;
-        var hasLocks = lockedLength > 0;
+        var hasLocks = lockedSlots?.Length > 0;
 
         if (scope == Storage.ItemScope.Loadout && !hasLocks)
         {
@@ -55,35 +54,40 @@ internal sealed class SlotMaps
         for (int i = 0; i < itemsLength; i++)
         {
             var stack = items[i];
-            bool isLocked = hasLocks && i < lockedLength && lockedSlots[i];
-
-            switch (scope)
+            if (ShouldRegisterSlot(scope, stack, lockedSlots, i))
             {
-                case Storage.ItemScope.All:
-                    maps.RegisterSlot(stack);
-                    break;
-                case Storage.ItemScope.Pushable:
-                    if (!isLocked)
-                    {
-                        maps.RegisterSlot(stack);
-                    }
-                    break;
-                case Storage.ItemScope.Loadout:
-                    if (isLocked && ItemX.IsPopulated(stack))
-                    {
-                        maps.RegisterSlot(stack);
-                    }
-                    break;
-                case Storage.ItemScope.Empty:
-                    if (!ItemX.IsPopulated(stack))
-                    {
-                        maps.RegisterSlot(stack);
-                    }
-                    break;
+                maps.RegisterSlot(stack);
             }
         }
 
         return maps;
+    }
+
+    /// <summary>
+    /// Returns true if the slot at <paramref name="index"/> belongs in the maps for
+    /// <paramref name="scope"/>.
+    /// </summary>
+    /// <param name="scope">The scope the maps are being built for.</param>
+    /// <param name="stack">The stack in the slot being evaluated.</param>
+    /// <param name="lockedSlots">The locked slot flags, or null when slot locking is not supported.</param>
+    /// <param name="index">The index of the slot being evaluated.</param>
+    private static bool ShouldRegisterSlot(Storage.ItemScope scope, ItemStack stack, PackedBoolArray lockedSlots, int index)
+    {
+        bool isLocked = lockedSlots != null && index < lockedSlots.Length && lockedSlots[index];
+
+        switch (scope)
+        {
+            case Storage.ItemScope.All:
+                return true;
+            case Storage.ItemScope.Pushable:
+                return !isLocked;
+            case Storage.ItemScope.Loadout:
+                return isLocked && ItemX.IsPopulated(stack);
+            case Storage.ItemScope.Empty:
+                return !ItemX.IsPopulated(stack);
+            default:
+                return false;
+        }
     }
 
     /// <summary>
