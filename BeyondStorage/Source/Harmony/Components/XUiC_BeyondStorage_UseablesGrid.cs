@@ -76,21 +76,13 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
 
         if (!ValidationHelper.ValidateStorageContext(d_MethodName, out var context))
         {
-            if (!_hasDisplayedSlots || HasAnyNonEmptyDisplayedSlot())
-            {
-                ClearDisplayedSlots();
-                SetStacks(BuildEmptySlots());
-            }
+            EnsureGridShowsEmptySlots();
             return;
         }
 
         if (!context.Config.ShowUseables)
         {
-            if (!_hasDisplayedSlots || HasAnyNonEmptyDisplayedSlot())
-            {
-                ClearDisplayedSlots();
-                SetStacks(BuildEmptySlots());
-            }
+            EnsureGridShowsEmptySlots();
             return;
         }
 
@@ -104,15 +96,10 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
             woundedDeficit = Mathf.Max(0f, player.Stats.Health.Max - player.Stats.Health.Value);
         }
 
-        // Hysteresis on the healable deficit (which heal item to pick) so a healing buff slowly
-        // recovering HP doesn't make the top-row items swap every refresh.
-        if (_healFitDeficit < 0f || Mathf.Abs(healableDeficit - _healFitDeficit) > HEAL_REORDER_THRESHOLD)
-        {
-            _healFitDeficit = healableDeficit;
-        }
+        UpdateHealFitDeficit(healableDeficit);
 
         var healRanked = context.GetTopUseableItemsByScore(
-            itemType => UseableItemStore.IsHealItem(itemType) && UseableItemStore.GetHealAmount(itemType) > 0f,
+            IsUsableHealItem,
             itemType => UseableItemStore.GetContextualHealScore(itemType, _healFitDeficit),
             ROW_SIZE);
         var cureRanked = context.GetTopUseableItemsByScore(
@@ -123,13 +110,7 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
         // infection) don't make the heal slot blink in and out.
         var healRow = StabiliseOrder(ComposeHealRow(healRanked, cureRanked, woundedDeficit), _previousHealRowTypes);
 
-        // Items already shown in the heal row (e.g. honey pulled up as a cure) must not repeat in
-        // the food/drink row.
-        _usedInHealRow.Clear();
-        foreach (var item in healRow)
-        {
-            _usedInHealRow.Add(item.ItemType);
-        }
+        RebuildUsedInHealRow(healRow);
 
         var foodTop = context.GetTopUseableItemsByScore(UseableItemStore.IsFoodItem, UseableItemStore.GetNutritionScore, ROW_SIZE);
         var drinkTop = context.GetTopUseableItemsByScore(UseableItemStore.IsDrinkItem, UseableItemStore.GetNutritionScore, ROW_SIZE);
@@ -148,6 +129,55 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
 
         SetStacks(stacks);
         LockCells();
+    }
+
+    /// <summary>
+    /// Makes sure the grid is showing empty slots, without rebuilding it when it already shows
+    /// nothing but empty slots.
+    /// </summary>
+    private void EnsureGridShowsEmptySlots()
+    {
+        if (!_hasDisplayedSlots || HasAnyNonEmptyDisplayedSlot())
+        {
+            ClearDisplayedSlots();
+            SetStacks(BuildEmptySlots());
+        }
+    }
+
+    /// <summary>
+    /// Applies hysteresis on the healable deficit (which heal item to pick) so a healing buff slowly
+    /// recovering HP doesn't make the top-row items swap every refresh.
+    /// </summary>
+    /// <param name="healableDeficit">The player's current healable health deficit.</param>
+    private void UpdateHealFitDeficit(float healableDeficit)
+    {
+        if (_healFitDeficit < 0f || Mathf.Abs(healableDeficit - _healFitDeficit) > HEAL_REORDER_THRESHOLD)
+        {
+            _healFitDeficit = healableDeficit;
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the set of item types already shown in the heal row (e.g. honey pulled up as a cure),
+    /// so they must not repeat in the food/drink row.
+    /// </summary>
+    /// <param name="healRow">The composed heal row.</param>
+    private void RebuildUsedInHealRow(List<(int ItemType, int Count)> healRow)
+    {
+        _usedInHealRow.Clear();
+        foreach (var item in healRow)
+        {
+            _usedInHealRow.Add(item.ItemType);
+        }
+    }
+
+    /// <summary>
+    /// Returns true if the item type is a heal item that actually restores health.
+    /// </summary>
+    /// <param name="itemType">The item type to test.</param>
+    private static bool IsUsableHealItem(int itemType)
+    {
+        return UseableItemStore.IsHealItem(itemType) && UseableItemStore.GetHealAmount(itemType) > 0f;
     }
 
     private bool HasAnyNonEmptyDisplayedSlot()
