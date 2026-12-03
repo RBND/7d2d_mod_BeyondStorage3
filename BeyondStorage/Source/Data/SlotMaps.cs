@@ -75,19 +75,14 @@ internal sealed class SlotMaps
     {
         bool isLocked = lockedSlots != null && index < lockedSlots.Length && lockedSlots[index];
 
-        switch (scope)
+        return scope switch
         {
-            case Storage.ItemScope.All:
-                return true;
-            case Storage.ItemScope.Pushable:
-                return !isLocked;
-            case Storage.ItemScope.Loadout:
-                return isLocked && ItemX.IsPopulated(stack);
-            case Storage.ItemScope.Empty:
-                return !ItemX.IsPopulated(stack);
-            default:
-                return false;
-        }
+            Storage.ItemScope.All => true,
+            Storage.ItemScope.Pushable => !isLocked,
+            Storage.ItemScope.Loadout => isLocked && ItemX.IsPopulated(stack),
+            Storage.ItemScope.Empty => !ItemX.IsPopulated(stack),
+            _ => false,
+        };
     }
 
     /// <summary>
