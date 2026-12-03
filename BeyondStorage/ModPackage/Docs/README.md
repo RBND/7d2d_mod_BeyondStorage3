@@ -130,6 +130,11 @@ When you read this documentation you will see it mentions "Player crafted storag
 - **Off (Default)**: Beyond Storage 3 checks the recorded owner on each crate, safe, vehicle, and drone. You only remotely craft from, repair from, reload from, or Smart Push/Pull with storage you own, even if an ally's crate is unlocked or shares a PIN. Walking up and opening containers in person still works just like vanilla.
 - **On**: Any unlocked or PIN-shared player-crafted storage in **range** (yours or an ally's) is part of your extended inventory.
 
+### Additional clarifications
+- Something that a real player crafter is "Player crafted storage" (if it's an item you can store things in)
+- When you PLACE a crate, then the game records you as the player that placed it, but it doesn't mean you own the crate. This concept does not exist in the game.
+- However, the player that PLACES a crate is regarded as the "owner" by this mod for the purpose of determining if it's an allied storage item or not.
+
 ### What about land claims?
 Placing a Land Claim Block does not mean you claim **ownership** over anything.
 
