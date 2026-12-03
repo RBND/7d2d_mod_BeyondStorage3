@@ -68,6 +68,6 @@ This mod is licensed under the [Apache-2.0 License](https://www.apache.org/licen
 - The 7 Days to Die community for their support and contributions
 
 ## Contributors
-- [RobotsNeverDie](https://github.com/RBND/) for the include
+- [RobotsNeverDie](https://github.com/RBND/) for the includeAlliedStorage config setting and supporting code, as well as performance optimisations for multi-player
 
 *** GITHUB REPO PAGE aka SOLUTION `README.md` EOF ***
