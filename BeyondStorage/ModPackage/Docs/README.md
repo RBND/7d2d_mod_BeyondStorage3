@@ -153,6 +153,7 @@ Also, Land Claim Blocks prevent enemy damage to your Ally group's blocks.
 1. Do not ally with that player. Allies **share everything** except Vehicles and Drones.
 2. Move the storage out of range of your Ally. But if your friend runs over to your storage, they would come in range of it, and then be able to use the items inside. This is just a sort of general suggestion.
 3. You can Disable a storage from the Inventory Network. This removes it from the extended inventory entirely, so no-one — including yourself — can Consume from it, or Smart Push or Pull to and from it.
+4. Keep `allowAlliedStorage` turned **Off** (the default). When Off, Beyond Storage 3 only lets you remotely use or Smart Push/Pull with crates, vehicles, and drones you own, even if another player's crate is unlocked or PIN-shared. Walking up and opening containers in person still works like vanilla. Turn it **On** in Gears, `modconfig.json`, or via `bssetconfig allowAlliedStorage true` if your group wants shared remote access.
 
 ### Locking your storage
 You can lock your storage **with a PIN**. Then only someone with the PIN can open the storage physically, and the same goes for their extended inventory.

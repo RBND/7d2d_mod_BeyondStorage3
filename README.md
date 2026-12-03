@@ -40,6 +40,8 @@ The compiled and packaged mod is available from:
 
 The mod can be configured by editing the `modconfig.json` file in the `Mods/BeyondStorage3` folder.
 
+By default (`allowAlliedStorage` set to `false` / Off), remote crafting, repairing, reloading, and Smart Push/Pull only work with storage crates, vehicles, and drones that you own, even if another player's crate is unlocked or shares a PIN. You can still open unlocked or PIN-shared containers in person like normal. Set `allowAlliedStorage` to `true` (or On in Gears) if you want shared remote access with allies and party members.
+
 Please refer to the mod [README.md](https://github.com/superguru/7d2d_mod_BeyondStorage3/blob/master/BeyondStorage/ModPackage/Docs/README.md) file for details of the configuration options.
 
 ## License
