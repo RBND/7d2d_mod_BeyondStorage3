@@ -235,7 +235,7 @@ internal class StorageSourceItemDataStore
             var sourceType = source.GetSourceType();
             if (!_sourcesByType.TryGetValue(sourceType, out var sourcesOfType))
             {
-                sourcesOfType = new List<IStorageSource>(8);
+                sourcesOfType = CollectionFactory.CreateStorageSourceList();
                 _sourcesByType[sourceType] = sourcesOfType;
             }
 
