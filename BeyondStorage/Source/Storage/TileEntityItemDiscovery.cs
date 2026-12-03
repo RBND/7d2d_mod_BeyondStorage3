@@ -97,17 +97,7 @@ internal static class TileEntityItemDiscovery
             return false;
         }
 
-        // Check locks early
-        if (state.HasLockedEntities)
-        {
-            if (TileEntityLocks.LockedTileEntities.TryGetValue(tileEntityWorldPos, out int entityId) && entityId != state.PlayerId)
-            {
-                return false;
-            }
-        }
-
-        if (!state.Config.AllowAlliedStorage &&
-            WorldTools.IsTileEntityOwnedByOtherPlayer(tileEntity, state.World.InternalLocalUserIdentifier))
+        if (IsLockedOrOwnedByAnotherPlayer(tileEntity, state, tileEntityWorldPos))
         {
             return false;
         }
@@ -119,6 +109,33 @@ internal static class TileEntityItemDiscovery
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Returns true if the tile entity is excluded because another player holds a lock on it, or
+    /// because it belongs to another player while the allied storage option is off.
+    /// </summary>
+    /// <param name="tileEntity">The tile entity being evaluated.</param>
+    /// <param name="state">The processing state for the current discovery pass.</param>
+    /// <param name="worldPos">The world position of the tile entity, used for the lock lookup.</param>
+    private static bool IsLockedOrOwnedByAnotherPlayer(TileEntity tileEntity, TileEntityProcessingState state, Vector3i worldPos)
+    {
+        // Check locks early
+        if (state.HasLockedEntities)
+        {
+            if (TileEntityLocks.LockedTileEntities.TryGetValue(worldPos, out int entityId) && entityId != state.PlayerId)
+            {
+                return true;
+            }
+        }
+
+        if (!state.Config.AllowAlliedStorage &&
+            WorldTools.IsTileEntityOwnedByOtherPlayer(tileEntity, state.World.InternalLocalUserIdentifier))
+        {
+            return true;
+        }
+
+        return false;
     }
 
     private static void ProcessValidTileEntity(TileEntity tileEntity, TileEntityProcessingState state, float distance)
