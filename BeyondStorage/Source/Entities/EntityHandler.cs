@@ -71,34 +71,14 @@ public static class EntityHandler
     /// <returns>Array of all ItemStack objects in the entity's bag, or an empty array if the bag is null or empty</returns>
     public static ItemStack[] GetAllSlotItems(Entity entity)
     {
-        var itemGrid = entity?.bag?.ItemGrid;
-        if (itemGrid == null || itemGrid.Length == 0)
-        {
-            return [];
-        }
-
-        var items = new ItemStack[itemGrid.Length];
-        for (var i = 0; i < itemGrid.Length; i++)
-        {
-            items[i] = itemGrid[i];
-        }
-        return items;
+        var items = entity?.bag?.ItemGrid?.items;
+        return items != null && items.Length > 0 ? items : [];
     }
 
     public static ItemStack[] GetPlayerToolbeltAllSlotItems(EntityPlayerLocal player)
     {
-        var itemGrid = player.inventory?.ItemGrid;
-        if (itemGrid == null || itemGrid.Length == 0)
-        {
-            return [];
-        }
-
-        var items = new ItemStack[itemGrid.Length];
-        for (var i = 0; i < itemGrid.Length; i++)
-        {
-            items[i] = itemGrid[i];
-        }
-        return items;
+        var items = player?.inventory?.ItemGrid?.items;
+        return items != null && items.Length > 0 ? items : [];
     }
 
     /// <summary>

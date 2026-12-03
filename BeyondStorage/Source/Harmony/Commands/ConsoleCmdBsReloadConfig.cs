@@ -41,6 +41,7 @@ public class ConsoleCmdBsReloadConfig : ConsoleCmdAbstract
             // Invalidate all caches
             ModLogger.Info("Invalidating all caches...");
             InvalidateAllCaches();
+            BeyondStorage.Multiplayer.ServerUtils.BroadcastConfigToClientsIfServer();
 
             ModLogger.Info("Configuration reloaded and all caches invalidated successfully.");
             ModLogger.Info("");

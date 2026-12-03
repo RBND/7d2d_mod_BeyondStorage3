@@ -90,6 +90,12 @@ public class SmartPushOperations
             return;
         }
 
+        if (WindowStateManager.IsOtherPlayerStorageOrVehicleOpenRestricted())
+        {
+            ModLogger.DebugLog($"{d_MethodName}: Blocked while viewing another player's storage or vehicle.");
+            return;
+        }
+
         var lootable = WindowStateManager.GetOpenWindowLootable();
         if (lootable == null)
         {
@@ -120,6 +126,12 @@ public class SmartPushOperations
             return;
         }
 
+        if (WindowStateManager.IsOtherPlayerStorageOrVehicleOpenRestricted())
+        {
+            ModLogger.DebugLog($"{d_MethodName}: Blocked while viewing another player's storage or vehicle.");
+            return;
+        }
+
         var source = StorageSourceAdapterFactory.CreatePlayerBackpackSourceAdapter(context, context.Player);
         HandlePushToStorages(d_MethodName, context, source, scope);
     }
@@ -135,6 +147,12 @@ public class SmartPushOperations
         if (!ValidationHelper.ValidateStorageContext(d_MethodName, out StorageContext context))
         {
             ModLogger.DebugLog($"{d_MethodName}: Validation failed, returning");
+            return;
+        }
+
+        if (WindowStateManager.IsOtherPlayerStorageOrVehicleOpenRestricted())
+        {
+            ModLogger.DebugLog($"{d_MethodName}: Blocked while viewing another player's storage or vehicle.");
             return;
         }
 

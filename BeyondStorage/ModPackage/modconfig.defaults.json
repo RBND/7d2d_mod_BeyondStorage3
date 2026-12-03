@@ -1,10 +1,11 @@
 {
     "metaDescription": "DEFAULTS Configuration file for Beyond Storage mod package",
-    "version": "3.4.0",
+    "version": "3.4.1",
     "range": 0.0,
     "includeDrones": true,
     "includeVehicles": true,
     "allowPushToAlliedVehicles": true,
+    "allowAlliedStorage": false,
     "showUseables": true,
     "isDebug": false
 }

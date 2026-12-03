@@ -2,6 +2,8 @@
 using System.IO;
 using BeyondStorage.Configuration;
 using BeyondStorage.Infrastructure;
+using BeyondStorage.Storage;
+using BeyondStorage.UI;
 
 namespace BeyondStorage.Multiplayer;
 
@@ -24,7 +26,8 @@ public class NetPackageBeyondStorageConfig : NetPackage
     // IMPORTANT: Update number if more options being sent
     // Update comment and value — 2 bools remaining as of v2.6.9
     // Update comment and value — 3 bools remaining as of v3.1.4
-    private const ushort BoolCount = 3;
+    // Update comment and value — 4 bools as of v3.4.1
+    private const ushort BoolCount = 4;
 
     public override NetPackageDirection PackageDirection => NetPackageDirection.ToClient;
 
@@ -45,6 +48,7 @@ public class NetPackageBeyondStorageConfig : NetPackage
         binaryWriter.Write(ModConfig.ClientConfig.includeDrones);
         binaryWriter.Write(ModConfig.ClientConfig.includeVehicles);
         binaryWriter.Write(ModConfig.ClientConfig.allowPushToAlliedVehicles);
+        binaryWriter.Write(ModConfig.ClientConfig.allowAlliedStorage);
     }
 
     private bool ReadBool(PooledBinaryReader reader)
@@ -125,6 +129,7 @@ public class NetPackageBeyondStorageConfig : NetPackage
         ModConfig.ServerConfig.includeDrones = ReadBool(reader);
         ModConfig.ServerConfig.includeVehicles = ReadBool(reader);
         ModConfig.ServerConfig.allowPushToAlliedVehicles = ReadBool(reader);
+        ModConfig.ServerConfig.allowAlliedStorage = sentBoolCount >= BoolCount && ReadBool(reader);
 
         // Apply config versioning and migration to server config
         ModConfig.ServerConfig.version = CurrentNetConfigVersion;
@@ -149,11 +154,19 @@ public class NetPackageBeyondStorageConfig : NetPackage
         ModLogger.DebugLog($"ModConfig.ServerConfig.range {ModConfig.ServerConfig.range}");
         ModLogger.DebugLog($"ModConfig.ServerConfig.includeDrones {ModConfig.ServerConfig.includeDrones}");
         ModLogger.DebugLog($"ModConfig.ServerConfig.includeVehicles {ModConfig.ServerConfig.includeVehicles}");
+        ModLogger.DebugLog($"ModConfig.ServerConfig.allowAlliedStorage {ModConfig.ServerConfig.allowAlliedStorage}");
 #endif
     }
 
     public override void ProcessPackage(World world, GameManager callbacks)
     {
+        StorageContextFactory.InvalidateAllCaches();
+
+        if (WorldTools.IsWorldHasPrimaryPlayer())
+        {
+            UIRefreshHelper.RefreshAllWindows(nameof(NetPackageBeyondStorageConfig), isStackOperation: false);
+        }
+
         ModLogger.DebugLog("Updated client config to use server settings with version compatibility.");
     }
 }

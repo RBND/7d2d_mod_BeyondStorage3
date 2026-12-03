@@ -88,14 +88,36 @@ public static class StorageItemRemovalService
 
         // Use the pre-classified consumable stacks from the data store — these are live references
         // to the original ItemStack objects, so count mutations apply directly to the underlying storage.
-        // Empty slots that have been depleted since registration are handled by the count <= 0 guard below.
-        // Sort ascending by count so the smallest stacks are consumed first, which empties them
-        // completely and keeps storage consolidated rather than partially draining many stacks.
+        // Filter matching non-empty stacks first so we never copy or sort unrelated items in the source,
+        // then sort ascending by count so the smallest stacks are consumed first.
         var itemStacks = context.Sources.DataStore.GetItemStacksBySource(source);
-        var sortedStacks = new List<ItemStack>(itemStacks);
-        sortedStacks.Sort((a, b) => (a?.count ?? 0).CompareTo(b?.count ?? 0));
-        var stackLength = sortedStacks.Count;
+        if (itemStacks.Count == 0)
+        {
+            return;
+        }
 
+        List<ItemStack> matchingStacks = null;
+        for (int i = 0; i < itemStacks.Count; i++)
+        {
+            var stack = itemStacks[i];
+            if (stack != null && stack.count > 0 && filter.Contains(stack))
+            {
+                matchingStacks ??= new List<ItemStack>(4);
+                matchingStacks.Add(stack);
+            }
+        }
+
+        if (matchingStacks == null)
+        {
+            return;
+        }
+
+        if (matchingStacks.Count > 1)
+        {
+            matchingStacks.Sort(static (a, b) => a.count.CompareTo(b.count));
+        }
+
+        var stackLength = matchingStacks.Count;
         for (var iStack = 0; iStack < stackLength; iStack++)
         {
             if (stillNeeded <= 0)
@@ -103,15 +125,8 @@ public static class StorageItemRemovalService
                 break;
             }
 
-            var stack = sortedStacks[iStack];
-
-            if (stack?.count <= 0)
-            {
-                // This happens a lot, especially after previous removals.
-                continue;
-            }
-
-            if (!filter.Contains(stack))
+            var stack = matchingStacks[iStack];
+            if (stack.count <= 0)
             {
                 continue;
             }
@@ -142,6 +157,7 @@ public static class StorageItemRemovalService
 
         if (removed != 0)
         {
+            context.Sources.DataStore.MarkStacksMutated();
             source.MarkModified();
         }
 

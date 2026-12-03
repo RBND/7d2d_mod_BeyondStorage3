@@ -122,6 +122,16 @@ public class StorageDataManager
         return DataStore.GetFilteredItemCount(filter);
     }
 
+    internal int CountCachedItems(int itemType)
+    {
+        return DataStore.GetFilteredItemCount(itemType);
+    }
+
+    internal List<ItemStack> GetCoalescedCraftingStacks()
+    {
+        return DataStore.GetCoalescedCraftingStacks();
+    }
+
     internal IReadOnlyList<StorageTargetAdapter> GetClosestStorageSources(AllowedAdapterTypeList allowedAdapterTypes, ItemScope filter)
     {
         var storages = DataStore.GetClosestStorageSources(allowedAdapterTypes, filter);

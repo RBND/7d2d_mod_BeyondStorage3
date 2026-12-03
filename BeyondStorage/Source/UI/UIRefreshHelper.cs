@@ -45,6 +45,8 @@ public static class UIRefreshHelper
     /// Lock object for thread-safe access to timing data and cache operations.
     /// </summary>
     private static readonly object s_lockObject = new();
+    private static int s_lastRefreshFrame = -1;
+    private static int s_lastInvalidationFrame = -1;
 
     #endregion
 
@@ -288,6 +290,16 @@ public static class UIRefreshHelper
     /// <param name="context">The storage context containing world and player information</param>
     private static void RefreshAllWindowsInternal(StorageContext context)
     {
+        int currentFrame = UnityEngine.Time.frameCount;
+        lock (s_lockObject)
+        {
+            if (s_lastRefreshFrame == currentFrame)
+            {
+                return;
+            }
+            s_lastRefreshFrame = currentFrame;
+        }
+
         // Caller is responsible for validation - this method assumes components are valid
         context.WorldPlayerContext.Player.playerUI.xui.RefreshAllWindows();
     }
@@ -362,6 +374,13 @@ public static class UIRefreshHelper
     /// <param name="methodName">The method name for logging purposes</param>
     private static void PerformCacheInvalidation(string methodName)
     {
+        int currentFrame = UnityEngine.Time.frameCount;
+        if (s_lastInvalidationFrame == currentFrame)
+        {
+            return;
+        }
+        s_lastInvalidationFrame = currentFrame;
+
         // Attempt to create a StorageContext to properly invalidate caches through the architectural layers
         // This ensures that cache invalidation respects the proper data flow: StorageContext -> CacheManager -> DataStore
         if (ValidationHelper.ValidateStorageContext(methodName, out StorageContext context))

@@ -17,8 +17,8 @@ internal static class XUiC_CollectedItemList_Ext
     {
 #if DEBUG
         //const string d_MethodName = nameof(Intercept_AddItemStack_Prefix);
+        //var itemInfo = ItemX.Info(_is);
 #endif
-        var itemInfo = ItemX.Info(_is);
 
         // Check if we should show the notification and get the reason
         if (ShouldShowItemStackNotification(_is, out string reason))
@@ -144,8 +144,9 @@ internal static class XUiC_CollectedItemList_Ext
     private static bool Intercept_RemoveItemStack_Prefix(XUiC_CollectedItemList __instance, ItemStack _is)
     {
 #if DEBUG
+        //const string d_MethodName = nameof(Intercept_RemoveItemStack_Prefix);
+        //var itemInfo = ItemX.Info(_is);
 #endif
-        var itemInfo = ItemX.Info(_is);
 
         // Check if we should show the notification and get the reason
         if (ShouldShowItemStackNotification(_is, out string reason))

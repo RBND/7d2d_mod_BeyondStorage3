@@ -9,6 +9,7 @@ internal class FilterStacksStore
     private const int FILTERS_DISPLAY_MAX = 5;
 
     private readonly Dictionary<UniqueItemTypes, List<ItemStack>> _itemLists = [];
+    private readonly Dictionary<int, List<ItemStack>> _stacksByItemType = [];
     private readonly UniqueItemTypeCache _uniqueItemTypeCache = new();
 
     /// <summary>
@@ -20,6 +21,8 @@ internal class FilterStacksStore
         // Ensure Unfiltered exists from initialization
         EnsureUnfilteredStacksExist();
     }
+
+    internal Dictionary<int, List<ItemStack>> StacksByItemType => _stacksByItemType;
 
     public List<ItemStack> AddStackRangeForFilter(UniqueItemTypes filter, List<ItemStack> stacks)
     {
@@ -40,11 +43,7 @@ internal class FilterStacksStore
         }
 
         var current = GetStacksForFilter(filter);
-        var currentCount = current.Count;
-
         current.AddRange(stacks);
-        var newCount = current.Count;
-        var addedCount = newCount - currentCount;
 
         return current;
     }
@@ -84,11 +83,33 @@ internal class FilterStacksStore
             return [];
         }
 
-        // Create or get the specific item type filter for this stack
-        var filter = _uniqueItemTypeCache.GetOrCreateFilter(stack);
+        var itemType = stack.itemValue?.type ?? 0;
+        if (itemType <= UniqueItemTypes.EMPTY)
+        {
+            return AddStackForFilter(UniqueItemTypes.Unfiltered, stack);
+        }
 
-        var current = AddStackForFilter(filter, stack);
-        return current;
+        if (!_stacksByItemType.TryGetValue(itemType, out var list))
+        {
+            list = new List<ItemStack>(CollectionFactory.DEFAULT_ITEMTYPE_LIST_CAPACITY);
+            _stacksByItemType[itemType] = list;
+            var filter = _uniqueItemTypeCache.GetOrCreateFilter(itemType);
+            _itemLists[filter] = list;
+        }
+
+        list.Add(stack);
+        return list;
+    }
+
+    public bool TryGetStacksForItemType(int itemType, out List<ItemStack> stacks)
+    {
+        if (itemType <= UniqueItemTypes.EMPTY)
+        {
+            stacks = null;
+            return false;
+        }
+
+        return _stacksByItemType.TryGetValue(itemType, out stacks);
     }
 
     public List<ItemStack> GetStacksForFilter(UniqueItemTypes filter)
@@ -154,8 +175,11 @@ internal class FilterStacksStore
             return stacks;
         }
 
-        var existed = _itemLists.ContainsKey(filter);
         _itemLists[filter] = stacks;
+        if (filter.Count == 1 && !filter.IsUnfiltered)
+        {
+            _stacksByItemType[filter.GetSingleType()] = stacks;
+        }
 
         return stacks;
     }
@@ -183,6 +207,10 @@ internal class FilterStacksStore
             if (filter.IsUnfiltered)
             {
                 EnsureUnfilteredStacksExist();
+            }
+            else if (filter.Count == 1)
+            {
+                _stacksByItemType.Remove(filter.GetSingleType());
             }
         }
     }
@@ -226,6 +254,7 @@ internal class FilterStacksStore
     public void Clear()
     {
         _itemLists.Clear();
+        _stacksByItemType.Clear();
         _uniqueItemTypeCache.Clear();
 
         // Always ensure Unfiltered exists after clearing
@@ -248,12 +277,16 @@ internal class FilterStacksStore
             return [];
         }
 
-        if (!_itemLists.ContainsKey(filter))
+        if (!_itemLists.TryGetValue(filter, out var list))
         {
-            _itemLists[filter] = CollectionFactory.CreateItemStackList();
+            int capacity = filter.IsUnfiltered
+                ? CollectionFactory.DEFAULT_ITEMSTACK_LIST_CAPACITY
+                : CollectionFactory.DEFAULT_ITEMTYPE_LIST_CAPACITY;
+            list = CollectionFactory.CreateItemStackList(capacity);
+            _itemLists[filter] = list;
         }
 
-        return _itemLists[filter];
+        return list;
     }
 
     /// <summary>

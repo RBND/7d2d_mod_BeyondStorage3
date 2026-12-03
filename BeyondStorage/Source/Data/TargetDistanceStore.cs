@@ -7,7 +7,7 @@ namespace BeyondStorage.Data;
 /// <summary>
 /// Stores (storage, distance) pairs with on-demand distance sorting.
 /// Accepts any <see cref="IStorageTarget"/>, allowing mixed storage source types.
-/// Slot maps are pre-built at registration and cloned per operation at query time.
+/// Slot maps are built lazily on demand per scope and cloned per operation at query time.
 /// Callers are responsible for ensuring each StorageSource is registered at most once.
 /// </summary>
 internal sealed class TargetDistanceStore
@@ -16,7 +16,7 @@ internal sealed class TargetDistanceStore
 
     internal bool IsSorted { get; private set; } = true;
 
-    internal void Add(IStorageTarget storage, float distance, SlotMaps all, SlotMaps pushable, SlotMaps loadout, SlotMaps empty)
+    internal void Add(IStorageTarget storage, float distance, SourceSlotData slotData)
     {
         const string d_MethodName = nameof(Add);
 
@@ -26,7 +26,7 @@ internal sealed class TargetDistanceStore
             return;
         }
 
-        _entries.Add(new TargetEntry(storage, distance, all, pushable, loadout, empty));
+        _entries.Add(new TargetEntry(storage, distance, slotData));
         IsSorted = false;
     }
 
@@ -72,19 +72,12 @@ internal sealed class TargetDistanceStore
     private static SlotMaps SelectEntryByScope(TargetEntry entry, ItemScope scope)
     {
         // Clone gives each operation its own mutable copy for ReclassifySlot
-        var maps = scope switch
-        {
-            ItemScope.All => entry.All,
-            ItemScope.Loadout => entry.Loadout,
-            ItemScope.Pushable => entry.Pushable,
-            ItemScope.Empty => entry.Empty,
-            _ => null,
-        };
+        var maps = entry.GetOrBuildSlotMaps(scope);
 
         if (maps == null)
         {
             ModLogger.DebugLog($"Cannot select slot map from scope {scope}. Changed to empty slot map as mitigation.");
-            maps = new();
+            return new SlotMaps(4);
         }
 
         return maps.Clone();

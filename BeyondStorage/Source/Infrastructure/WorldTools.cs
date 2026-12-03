@@ -1,4 +1,6 @@
-﻿namespace BeyondStorage.Infrastructure;
+﻿using Platform;
+
+namespace BeyondStorage.Infrastructure;
 
 public static class WorldTools
 {
@@ -96,5 +98,96 @@ public static class WorldTools
 
         var blockValue = world.GetBlock(tileEntity.ToWorldPos());
         return blockValue.Block;
+    }
+
+    /// <summary>
+    /// Returns true if <paramref name="tileEntity"/> is a player-placed storage container whose recorded
+    /// owner differs from <paramref name="localUser"/>. Unowned, legacy, workstation, and collector
+    /// tile entities return false.
+    /// </summary>
+    public static bool IsTileEntityOwnedByOtherPlayer(TileEntity tileEntity, PlatformUserIdentifierAbs localUser = null)
+    {
+        if (tileEntity == null)
+        {
+            return false;
+        }
+
+        // Only restrict player-placed storage containers (crates/safes/etc.).
+        // Workstations and dew collectors do not track an individual owner in vanilla 7D2D.
+        if (!tileEntity.TryGetSelfOrFeature(out TEFeatureStorage storage) || storage == null)
+        {
+            return false;
+        }
+
+        PlatformUserIdentifierAbs owner = ResolveTileEntityOwner(tileEntity);
+        if (owner == null)
+        {
+            // Preserve access for legacy or third-party containers that do not record an owner.
+            return false;
+        }
+
+        localUser ??= PlatformManager.InternalLocalUserIdentifier;
+        return localUser == null || !owner.Equals(localUser);
+    }
+
+    /// <summary>
+    /// Returns true if the loot window's target tile entity or feature is owned by a different player.
+    /// </summary>
+    public static bool IsLootableOwnedByOtherPlayer(object lootable, PlatformUserIdentifierAbs localUser = null)
+    {
+        if (lootable == null)
+        {
+            return false;
+        }
+
+        TileEntity tileEntity = lootable as TileEntity ?? (lootable as TEFeatureAbs)?.Parent;
+        if (tileEntity != null)
+        {
+            return IsTileEntityOwnedByOtherPlayer(tileEntity, localUser);
+        }
+
+        if (lootable is ILockable lockable)
+        {
+            PlatformUserIdentifierAbs owner = lockable.GetOwner();
+            if (owner != null)
+            {
+                localUser ??= PlatformManager.InternalLocalUserIdentifier;
+                return localUser == null || !owner.Equals(localUser);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Returns true if <paramref name="entity"/> is a vehicle or drone not owned by the local player.
+    /// </summary>
+    public static bool IsEntityOwnedByOtherPlayer(Entity entity)
+    {
+        return entity switch
+        {
+            EntityVehicle vehicle => !vehicle.LocalPlayerIsOwner(),
+            EntityDrone drone => !drone.LocalPlayerIsOwner(),
+            _ => false,
+        };
+    }
+
+    private static PlatformUserIdentifierAbs ResolveTileEntityOwner(TileEntity tileEntity)
+    {
+        if (tileEntity.TryGetSelfOrFeature(out ILockable lockable) && lockable != null)
+        {
+            PlatformUserIdentifierAbs lockOwner = lockable.GetOwner();
+            if (lockOwner != null)
+            {
+                return lockOwner;
+            }
+        }
+
+        if (tileEntity is TileEntityComposite composite)
+        {
+            return composite.Owner;
+        }
+
+        return null;
     }
 }

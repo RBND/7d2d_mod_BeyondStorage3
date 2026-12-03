@@ -36,6 +36,12 @@ public class SmartPullOperations
             return;
         }
 
+        if (WindowStateManager.IsOtherPlayerStorageOrVehicleOpenRestricted())
+        {
+            ModLogger.DebugLog($"{d_MethodName}: Blocked while viewing another player's storage or vehicle.");
+            return;
+        }
+
         var loadout = StorageSourceAdapterFactory.CreatePlayerBackpackSourceAdapter(context, context.Player);
         HandlePullFromStorages(d_MethodName, context, loadout);
     }
@@ -51,6 +57,12 @@ public class SmartPullOperations
         if (!ValidationHelper.ValidateStorageContext(d_MethodName, out StorageContext context))
         {
             ModLogger.DebugLog($"{d_MethodName}: Validation failed, returning");
+            return;
+        }
+
+        if (WindowStateManager.IsOtherPlayerStorageOrVehicleOpenRestricted())
+        {
+            ModLogger.DebugLog($"{d_MethodName}: Blocked while viewing another player's storage or vehicle.");
             return;
         }
 

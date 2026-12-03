@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using BeyondStorage.Caching;
 using BeyondStorage.Diagnostics;
 using BeyondStorage.Infrastructure;
 using BeyondStorage.Storage;
@@ -17,6 +18,9 @@ internal class StorageSourceItemDataStore
     private readonly FilterStacksStore _collectionStore = new();
     private readonly TargetDistanceStore _distanceStore = new();
     private readonly HashSet<IStorageSource> _registeredSources = [];
+
+    private List<ItemStack> _coalescedCraftingStacks;
+    private bool _coalescedCraftingStacksDirty = true;
 
     internal AllowedAdapterTypeList AllowedSourcesSnapshot
     {
@@ -54,6 +58,11 @@ internal class StorageSourceItemDataStore
         return AllowedSourcesSnapshot.IsAllowedSource(sourceType);
     }
 
+    internal void MarkStacksMutated()
+    {
+        _coalescedCraftingStacksDirty = true;
+    }
+
     /// <summary>
     /// Clears all relationships from the data store, removing all storage sources and item stacks.
     /// </summary>
@@ -65,6 +74,8 @@ internal class StorageSourceItemDataStore
         _registeredSources.Clear();
         _collectionStore.Clear();
         _distanceStore.Clear();
+        _coalescedCraftingStacks = null;
+        _coalescedCraftingStacksDirty = true;
     }
 
     /// <summary>
@@ -115,63 +126,30 @@ internal class StorageSourceItemDataStore
         }
 
         consumableStacksRegistered = _sourcesByItemStack.Count - countBefore;
+        if (consumableStacksRegistered > 0)
+        {
+            _coalescedCraftingStacksDirty = true;
+        }
     }
 
     /// <summary>
-    /// Registers a source that is also a push target in a single pass through <see cref="SourceSlotData.AllSlots"/>.
-    /// Consumable stack classification, all-items slot map, and pushable slot map are all built
-    /// from the same iteration — no array is visited more than once.
-    /// Slot maps are cloned per operation at query time, so classification only happens once at registration.
+    /// Registers consumable stacks in a single pass through <see cref="SourceSlotData.AllSlots"/>
+    /// and defers <see cref="SlotMaps"/> construction to <see cref="TargetDistanceStore"/> when
+    /// Smart Push/Pull actually runs.
     /// </summary>
     private void RegisterTargetableSource(IStorageSource source, IStorageTarget target, float distance, SourceSlotData slotData)
     {
         var items = slotData.AllSlots;
-        var lockedSlots = slotData.LockedSlots;
-        var itemsLength = items.Length;
-        var lockedLength = lockedSlots?.Length ?? 0;
-        var hasLocks = lockedLength > 0;
-
-        // itemsLength is a safe upper bound for distinct item type count
-        var all = new SlotMaps(itemsLength);
-        var pushable = new SlotMaps(itemsLength);
-        var loadout = new SlotMaps(itemsLength);
-        var empty = new SlotMaps(itemsLength);
-
-        for (int i = 0; i < itemsLength; i++)
+        for (int i = 0; i < items.Length; i++)
         {
             var stack = items[i];
-            bool isLocked = hasLocks && i < lockedLength && lockedSlots[i];
-            bool isPopulated = ItemX.IsPopulated(stack);
-
-            // 1. Classify consumable (non-empty) and register for consume operations
-            if (isPopulated)
+            if (ItemX.IsPopulated(stack))
             {
                 RegisterConsumableStack(source, stack);
             }
-
-            // 2. All-items map — every slot regardless of lock or fill state
-            all.RegisterSlot(stack);
-
-            // 3. Pushable map — locked slots excluded from push targets
-            if (!isLocked)
-            {
-                pushable.RegisterSlot(stack);
-            }
-
-            // 4. Loadout map — populated locked slots only, reserved for topping up via Smart Loadout Pull
-            if (isLocked && isPopulated)
-            {
-                loadout.RegisterSlot(stack);
-            }
-
-            // 5. Empty map
-            if (!isPopulated)
-            {
-                empty.RegisterSlot(stack);
-            }
         }
 
-        _distanceStore.Add(target, distance, all, pushable, loadout, empty);
+        _distanceStore.Add(target, distance, slotData);
     }
 
     /// <summary>
@@ -226,19 +204,21 @@ internal class StorageSourceItemDataStore
         // All stack validation is done in the caller, so we assume stack is valid here
 
         // Check if this stack is already in the data store
-        if (_sourcesByItemStack.TryGetValue(stack, out var existingStorageSource))
+        if (_sourcesByItemStack.ContainsKey(stack))
         {
-            var sourceTypeName = TypeNames.GetName(source.GetSourceType());
-            var itemName = stack?.itemValue?.ItemClass?.Name ?? "Unknown";
 #if DEBUG
-            // Log the duplicate registration attempt
-            if (existingStorageSource.Equals(source))
+            if (_sourcesByItemStack.TryGetValue(stack, out var existingStorageSource))
             {
-                ModLogger.DebugLog($"{d_MethodName}: ItemStack '{itemName}' is already associated with this {sourceTypeName} source");
-            }
-            else
-            {
-                ModLogger.DebugLog($"{d_MethodName}: ItemStack '{itemName}' is already associated with a different source");
+                var sourceTypeName = TypeNames.GetName(source.GetSourceType());
+                var itemName = stack?.itemValue?.ItemClass?.Name ?? "Unknown";
+                if (existingStorageSource.Equals(source))
+                {
+                    ModLogger.DebugLog($"{d_MethodName}: ItemStack '{itemName}' is already associated with this {sourceTypeName} source");
+                }
+                else
+                {
+                    ModLogger.DebugLog($"{d_MethodName}: ItemStack '{itemName}' is already associated with a different source");
+                }
             }
 #endif
             return;
@@ -248,14 +228,14 @@ internal class StorageSourceItemDataStore
         if (!_itemStacksBySource.TryGetValue(source, out var itemStacks))
         {
             // Add to source tracking
-            itemStacks = CollectionFactory.CreateItemStackList();
+            itemStacks = CollectionFactory.CreateItemStackList(CollectionFactory.DEFAULT_PER_SOURCE_LIST_CAPACITY);
             _itemStacksBySource[source] = itemStacks;
 
             // Add to type tracking
             var sourceType = source.GetSourceType();
             if (!_sourcesByType.TryGetValue(sourceType, out var sourcesOfType))
             {
-                sourcesOfType = CollectionFactory.CreateStorageSourceList();
+                sourcesOfType = new List<IStorageSource>(8);
                 _sourcesByType[sourceType] = sourcesOfType;
             }
 
@@ -296,7 +276,7 @@ internal class StorageSourceItemDataStore
         var matchingSourceLists = TypeMatchingHelper.FindAllAssignableMatches(sourceType, _sourcesByType);
 
         // Flatten all the source lists into a single result
-        var result = CollectionFactory.CreateStorageSourceList();
+        var result = new List<IStorageSource>(matchingSourceLists.Count == 1 ? matchingSourceLists[0].Count : 16);
         foreach (var sourceList in matchingSourceLists)
         {
             result.AddRange(sourceList);
@@ -327,6 +307,25 @@ internal class StorageSourceItemDataStore
         return result;  // If the actual itemcount is 0, that's fine.
     }
 
+    internal bool AnyItemsLeft(int itemType)
+    {
+        if (!_collectionStore.TryGetStacksForItemType(itemType, out var itemList))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < itemList.Count; i++)
+        {
+            var stack = itemList[i];
+            if (stack != null && stack.count > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Determines if any items matching the specified filter are currently available (count > 0).
     /// This method first checks the cache for efficiency, then examines actual stack counts.
@@ -340,6 +339,11 @@ internal class StorageSourceItemDataStore
             return false; // No filter means no items can be found
         }
 
+        if (filter.Count == 1 && !filter.IsUnfiltered)
+        {
+            return AnyItemsLeft(filter.GetSingleType());
+        }
+
         // Fast path: check cache first to avoid expensive list iteration
         // If we've never seen items of this type, we can return false immediately
         if (!IsItemsSeenBefore(filter))
@@ -350,10 +354,10 @@ internal class StorageSourceItemDataStore
         // Get the prebuilt list and check if any valid stacks exist
         var itemList = GetItemStacksForFilter(filter);
 
-        // Fast iteration with early return - more efficient than LINQ Any()
-        foreach (var stack in itemList)
+        for (int i = 0; i < itemList.Count; i++)
         {
-            if (stack?.count > 0)
+            var stack = itemList[i];
+            if (stack != null && stack.count > 0)
             {
                 return true; // Found at least one valid stack
             }
@@ -384,6 +388,93 @@ internal class StorageSourceItemDataStore
     }
 
     /// <summary>
+    /// Returns a coalesced list of valid storage stacks (one stack per distinct stackable item type,
+    /// and individual stacks for mod-slot items) for crafting list/count checks.
+    /// Reduces thousands of duplicate chest stacks to ~100-200 entries.
+    /// </summary>
+    internal List<ItemStack> GetCoalescedCraftingStacks()
+    {
+        if (!_coalescedCraftingStacksDirty && _coalescedCraftingStacks != null)
+        {
+            return _coalescedCraftingStacks;
+        }
+
+        var byType = _collectionStore.StacksByItemType;
+        var coalesced = new List<ItemStack>(byType.Count);
+
+        foreach (var kvp in byType)
+        {
+            var stacks = kvp.Value;
+            int stackCount = stacks.Count;
+            if (stackCount == 0)
+            {
+                continue;
+            }
+
+            ItemStack sample = null;
+            int totalCount = 0;
+            for (int i = 0; i < stackCount; i++)
+            {
+                var stack = stacks[i];
+                if (stack != null && stack.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
+                {
+                    sample ??= stack;
+                    totalCount += stack.count;
+                }
+            }
+
+            if (sample == null || totalCount <= 0)
+            {
+                continue;
+            }
+
+            if (stackCount == 1)
+            {
+                coalesced.Add(sample);
+            }
+            else if (!ItemPropertiesCache.GetHasModSlots(sample.itemValue))
+            {
+                coalesced.Add(new ItemStack(sample.itemValue, totalCount));
+            }
+            else
+            {
+                for (int i = 0; i < stackCount; i++)
+                {
+                    var stack = stacks[i];
+                    if (stack != null && stack.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
+                    {
+                        coalesced.Add(stack);
+                    }
+                }
+            }
+        }
+
+        _coalescedCraftingStacks = coalesced;
+        _coalescedCraftingStacksDirty = false;
+        return coalesced;
+    }
+
+    internal int GetFilteredItemCount(int itemType)
+    {
+        if (!_collectionStore.TryGetStacksForItemType(itemType, out var itemList))
+        {
+            return 0;
+        }
+
+        int result = 0;
+        for (int i = 0; i < itemList.Count; i++)
+        {
+            var stack = itemList[i];
+            if (stack != null && stack.count > 0)
+            {
+                result += stack.count;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Counts the total number of items matching the specified filter across all cached stacks.
     /// Only counts items with stack.count > 0.
     /// </summary>
@@ -394,6 +485,11 @@ internal class StorageSourceItemDataStore
         if (filter == null)
         {
             return 0;
+        }
+
+        if (filter.Count == 1 && !filter.IsUnfiltered)
+        {
+            return GetFilteredItemCount(filter.GetSingleType());
         }
 
         // Fast path: check cache first
@@ -471,20 +567,7 @@ internal class StorageSourceItemDataStore
     /// </summary>
     internal IReadOnlyCollection<int> GetKnownItemTypes()
     {
-        var filters = _collectionStore.GetAllFilters();
-        var result = new List<int>(filters.Count);
-
-        foreach (var filter in filters)
-        {
-            if (filter.IsUnfiltered)
-            {
-                continue;
-            }
-
-            result.Add(filter.GetSingleType());
-        }
-
-        return result;
+        return _collectionStore.StacksByItemType.Keys;
     }
 
     /// <summary>
@@ -521,16 +604,28 @@ internal class StorageSourceItemDataStore
 
     private List<(int ItemType, int Count, float Primary, float Secondary, float Tertiary)> CollectScoreCandidates(Func<int, bool> isCandidate, Func<int, (float Primary, float Secondary, float Tertiary)> scoreSelector)
     {
+        var byType = _collectionStore.StacksByItemType;
         var candidates = new List<(int ItemType, int Count, float Primary, float Secondary, float Tertiary)>();
 
-        foreach (var itemType in GetKnownItemTypes())
+        foreach (var kvp in byType)
         {
+            int itemType = kvp.Key;
             if (!isCandidate(itemType))
             {
                 continue;
             }
 
-            var count = GetFilteredItemCount(new UniqueItemTypes(itemType));
+            var stacks = kvp.Value;
+            int count = 0;
+            for (int i = 0; i < stacks.Count; i++)
+            {
+                var stack = stacks[i];
+                if (stack != null && stack.count > 0)
+                {
+                    count += stack.count;
+                }
+            }
+
             if (count <= 0)
             {
                 continue;

@@ -1,26 +1,38 @@
-﻿namespace BeyondStorage.Data;
+﻿using BeyondStorage.Storage;
+
+namespace BeyondStorage.Data;
 
 /// <summary>
 /// A single registered push/pull target held by <see cref="TargetDistanceStore"/>.
-/// Pairs the target with its distance from the player and its pre-built slot map views.
+/// Pairs the target with its distance from the player and lazily builds slot maps on demand.
 /// </summary>
 internal sealed class TargetEntry
 {
-    internal IStorageTarget Storage => field;
-    internal float Distance => field;
-    internal SlotMaps All => field;
-    internal SlotMaps Pushable => field;
-    internal SlotMaps Loadout => field;
-    internal SlotMaps Empty => field;
+    internal IStorageTarget Storage { get; }
+    internal float Distance { get; }
+    internal SourceSlotData SlotData { get; }
 
-    internal TargetEntry(IStorageTarget storage, float distance, SlotMaps all, SlotMaps pushable, SlotMaps loadout, SlotMaps empty)
+    private SlotMaps _all;
+    private SlotMaps _pushable;
+    private SlotMaps _loadout;
+    private SlotMaps _empty;
+
+    internal TargetEntry(IStorageTarget storage, float distance, SourceSlotData slotData)
     {
         Storage = storage;
         Distance = distance;
+        SlotData = slotData;
+    }
 
-        All = all;
-        Pushable = pushable;
-        Loadout = loadout;
-        Empty = empty;
+    internal SlotMaps GetOrBuildSlotMaps(ItemScope scope)
+    {
+        return scope switch
+        {
+            ItemScope.All => _all ??= SlotMaps.BuildForScope(SlotData, ItemScope.All),
+            ItemScope.Pushable => _pushable ??= SlotMaps.BuildForScope(SlotData, ItemScope.Pushable),
+            ItemScope.Loadout => _loadout ??= SlotMaps.BuildForScope(SlotData, ItemScope.Loadout),
+            ItemScope.Empty => _empty ??= SlotMaps.BuildForScope(SlotData, ItemScope.Empty),
+            _ => null,
+        };
     }
 }

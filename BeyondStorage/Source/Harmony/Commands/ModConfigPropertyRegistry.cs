@@ -53,6 +53,10 @@ internal static class ModConfigPropertyRegistry
             config => config.allowPushToAlliedVehicles.ToString(),
             (config, value) => config.allowPushToAlliedVehicles = ParseBool(value));
 
+        RegisterProperty("allowAlliedStorage", "bool", ConfigLocalisation.ALLOW_ALLIED_STORAGE_SETTING_TOOLTIP_KEY,
+            config => config.allowAlliedStorage.ToString(),
+            (config, value) => config.allowAlliedStorage = ParseBool(value));
+
         RegisterProperty("includeDrones", "bool", ConfigLocalisation.INCLUDE_DRONES_SETTING_TOOLTIP_KEY,
             config => config.includeDrones.ToString(),
             (config, value) => config.includeDrones = ParseBool(value));
@@ -141,6 +145,7 @@ internal static class ModConfigPropertyRegistry
         {
             "range" => config.range.ToString(CultureInfo.InvariantCulture),
             "allowPushToAlliedVehicles" => config.allowPushToAlliedVehicles.ToString(),
+            "allowAlliedStorage" => config.allowAlliedStorage.ToString(),
             "includeDrones" => config.includeDrones.ToString(),
             "includeVehicles" => config.includeVehicles.ToString(),
             "isDebug" => config.isDebug.ToString(),

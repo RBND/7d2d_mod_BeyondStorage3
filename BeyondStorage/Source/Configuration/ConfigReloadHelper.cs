@@ -1,5 +1,8 @@
 ﻿using System;
 using BeyondStorage.Infrastructure;
+using BeyondStorage.Multiplayer;
+using BeyondStorage.Storage;
+using BeyondStorage.UI;
 
 namespace BeyondStorage.Configuration;
 
@@ -21,6 +24,21 @@ public static class ConfigReloadHelper
         catch (Exception ex)
         {
             ModLogger.Error($"Failed to reload config: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Propagates configuration changes to connected clients (if server/host), invalidates caches,
+    /// and refreshes in-game UI windows when a world is active.
+    /// </summary>
+    public static void NotifyConfigChanged()
+    {
+        ServerUtils.BroadcastConfigToClientsIfServer();
+        StorageContextFactory.InvalidateAllCaches();
+
+        if (WorldTools.IsWorldHasPrimaryPlayer())
+        {
+            UIRefreshHelper.RefreshAllWindows(nameof(NotifyConfigChanged), isStackOperation: false);
         }
     }
 }

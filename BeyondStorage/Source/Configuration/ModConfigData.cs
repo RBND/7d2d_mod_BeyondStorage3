@@ -43,6 +43,13 @@ public class ModConfigData
     [JsonProperty(nameof(allowPushToAlliedVehicles))]
     public bool allowPushToAlliedVehicles = true;
 
+    /// <summary>
+    /// When false, remote storage discovery and Smart Push/Pull are restricted to storage containers,
+    /// vehicles, and drones owned by the local player (even if unlocked or PIN-shared).
+    /// </summary>
+    [JsonProperty(nameof(allowAlliedStorage))]
+    public bool allowAlliedStorage = false;
+
     // ========== Useables =========
     /// <summary>
     /// If set false, the Useables window (heal/eat/drink) is hidden.

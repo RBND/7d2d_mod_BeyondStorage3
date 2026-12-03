@@ -132,7 +132,7 @@ public class ConsoleCmdBsSetConfig : ConsoleCmdAbstract
 
             SaveConfigAndConfirm(propertyInfo, propertyValue);
 
-            UIRefreshHelper.RefreshAllWindows(GetCommands().FirstOrDefault(), isStackOperation: false);
+            ConfigReloadHelper.NotifyConfigChanged();
         }
         catch (ArgumentException ex)
         {

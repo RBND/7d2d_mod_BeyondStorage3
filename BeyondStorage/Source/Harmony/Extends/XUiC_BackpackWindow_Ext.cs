@@ -146,6 +146,11 @@ internal static class XUiC_BackpackWindow_Ext
                 __result = true;
 
                 break;
+
+            case "bs_can_smart_sort_target":
+                value = WindowStateManager.CanSmartSortOpenTarget() ? "true" : "false";
+                __result = true;
+                break;
         }
     }
 }

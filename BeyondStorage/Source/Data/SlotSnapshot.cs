@@ -60,14 +60,13 @@ public sealed class SlotSnapshot
         get;
     }
 
+    private readonly ItemStack _snapshotStack;
+
     /// <summary>
     /// Human-readable description of the item stack contents.
     /// Format: "ItemName:Count" or "null:0" for empty slots.
     /// </summary>
-    public string ItemDescription
-    {
-        get;
-    }
+    public string ItemDescription => field ??= ItemX.Info(_snapshotStack);
 
     /// <summary>
     /// Whether the slot contains a valid, non-empty ItemStack.
@@ -161,10 +160,7 @@ public sealed class SlotSnapshot
     /// <summary>
     /// Human-readable name of the inventory type ("PLAYER" or "STORAGE").
     /// </summary>
-    public string InventoryName
-    {
-        get;
-    }
+    public string InventoryName => ItemX.GetInventoryName(IsPlayerInventory);
 
     #endregion
 
@@ -173,18 +169,12 @@ public sealed class SlotSnapshot
     /// <summary>
     /// Single character representation of stack presence ("1" if present, "0" if empty).
     /// </summary>
-    public string PresenceIndicator
-    {
-        get;
-    }
+    public string PresenceIndicator => ItemX.P(IsStackPresent);
 
     /// <summary>
     /// Emoji representation of lock state (🔒 if locked, 📂 if unlocked).
     /// </summary>
-    public string LockIndicator
-    {
-        get;
-    }
+    public string LockIndicator => ItemX.L(IsSlotLocked);
 
     public long OriginalCallCount
     {
@@ -262,19 +252,13 @@ public sealed class SlotSnapshot
         }
 
         // ItemStack derived information (always null-safe)
-        // Use a temporary stack reference for ItemX methods if not null
         var tempStack = IsNullInstance ? null : slotInstance?.ItemStack;
-        ItemDescription = ItemX.Info(tempStack);
+        _snapshotStack = tempStack;
         IsStackPresent = ItemX.IsStackPresent(tempStack);
 
         // Location classification (always null-safe)
         IsPlayerInventory = ItemX.IsPlayerInventory(SlotLocation);
         IsStorageInventory = ItemX.IsStorageInventory(SlotLocation);
-        InventoryName = ItemX.GetInventoryName(IsPlayerInventory);
-
-        // Display helpers (always null-safe)
-        PresenceIndicator = ItemX.P(IsStackPresent);
-        LockIndicator = ItemX.L(IsSlotLocked);
     }
 
     #endregion
@@ -312,10 +296,12 @@ public sealed class SlotSnapshot
 
     internal bool EqualContents(ItemStack stack)
     {
-        var thisValue = new ItemValue(ItemType);
-        var thisStack = new ItemStack(thisValue, ItemCount);
+        if (stack == null)
+        {
+            return ItemCount == 0 && ItemType == 0;
+        }
 
-        return ItemX.EqualContents(thisStack, stack);
+        return stack.count == ItemCount && (stack.itemValue?.type ?? 0) == ItemType;
     }
 
     #endregion

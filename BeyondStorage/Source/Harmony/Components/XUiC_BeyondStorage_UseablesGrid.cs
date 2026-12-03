@@ -40,6 +40,11 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
     // Item types shown in the food/drink row last refresh (in order) — same stability purpose.
     private readonly List<int> _previousFoodDrinkRowTypes = new(ROW_SIZE);
 
+    // Scratch set and last-displayed snapshot to avoid unnecessary ItemStack/UI rebuilds when nothing changed.
+    private readonly HashSet<int> _usedInHealRow = [];
+    private readonly (int ItemType, int Count)[] _displayedSlots = new (int ItemType, int Count)[TOTAL_SLOTS];
+    private bool _hasDisplayedSlots;
+
     // Backing ItemStackGrid whose only job is to answer "where does the single unit we are about
     // to use live" for vanilla's 3.3 SimulateActionExecution(actionIdx, ItemStackGrid, int). These
     // cells are synthetic display stacks, not real slots, so vanilla can't be left to guess — see
@@ -71,13 +76,21 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
 
         if (!ValidationHelper.ValidateStorageContext(d_MethodName, out var context))
         {
-            SetStacks(BuildEmptySlots());
+            if (!_hasDisplayedSlots || HasAnyNonEmptyDisplayedSlot())
+            {
+                ClearDisplayedSlots();
+                SetStacks(BuildEmptySlots());
+            }
             return;
         }
 
         if (!context.Config.ShowUseables)
         {
-            SetStacks(BuildEmptySlots());
+            if (!_hasDisplayedSlots || HasAnyNonEmptyDisplayedSlot())
+            {
+                ClearDisplayedSlots();
+                SetStacks(BuildEmptySlots());
+            }
             return;
         }
 
@@ -112,15 +125,22 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
 
         // Items already shown in the heal row (e.g. honey pulled up as a cure) must not repeat in
         // the food/drink row.
-        var usedInHealRow = new HashSet<int>();
+        _usedInHealRow.Clear();
         foreach (var item in healRow)
         {
-            usedInHealRow.Add(item.ItemType);
+            _usedInHealRow.Add(item.ItemType);
         }
 
         var foodTop = context.GetTopUseableItemsByScore(UseableItemStore.IsFoodItem, UseableItemStore.GetNutritionScore, ROW_SIZE);
         var drinkTop = context.GetTopUseableItemsByScore(UseableItemStore.IsDrinkItem, UseableItemStore.GetNutritionScore, ROW_SIZE);
-        var foodDrinkRow = StabiliseOrder(ComposeFoodDrinkRow(foodTop, drinkTop, usedInHealRow), _previousFoodDrinkRowTypes);
+        var foodDrinkRow = StabiliseOrder(ComposeFoodDrinkRow(foodTop, drinkTop, _usedInHealRow), _previousFoodDrinkRowTypes);
+
+        if (AreDisplayedSlotsUnchanged(healRow, foodDrinkRow))
+        {
+            return;
+        }
+
+        RecordDisplayedSlots(healRow, foodDrinkRow);
 
         var stacks = BuildEmptySlots();
         FillRow(stacks, rowStart: 0, topItems: healRow);
@@ -128,6 +148,70 @@ public class XUiC_BeyondStorage_UseablesGrid : XUiC_BeyondStorage_ItemGrid
 
         SetStacks(stacks);
         LockCells();
+    }
+
+    private bool HasAnyNonEmptyDisplayedSlot()
+    {
+        for (int i = 0; i < TOTAL_SLOTS; i++)
+        {
+            if (_displayedSlots[i].ItemType != 0 || _displayedSlots[i].Count != 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void ClearDisplayedSlots()
+    {
+        for (int i = 0; i < TOTAL_SLOTS; i++)
+        {
+            _displayedSlots[i] = default;
+        }
+        _hasDisplayedSlots = true;
+    }
+
+    private bool AreDisplayedSlotsUnchanged(List<(int ItemType, int Count)> healRow, List<(int ItemType, int Count)> foodDrinkRow)
+    {
+        if (!_hasDisplayedSlots)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < ROW_SIZE; i++)
+        {
+            var expected = i < healRow.Count ? healRow[i] : default;
+            if (_displayedSlots[i].ItemType != expected.ItemType || _displayedSlots[i].Count != expected.Count)
+            {
+                return false;
+            }
+        }
+
+        for (int i = 0; i < ROW_SIZE; i++)
+        {
+            var expected = i < foodDrinkRow.Count ? foodDrinkRow[i] : default;
+            if (_displayedSlots[ROW_SIZE + i].ItemType != expected.ItemType || _displayedSlots[ROW_SIZE + i].Count != expected.Count)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void RecordDisplayedSlots(List<(int ItemType, int Count)> healRow, List<(int ItemType, int Count)> foodDrinkRow)
+    {
+        for (int i = 0; i < ROW_SIZE; i++)
+        {
+            _displayedSlots[i] = i < healRow.Count ? healRow[i] : default;
+        }
+
+        for (int i = 0; i < ROW_SIZE; i++)
+        {
+            _displayedSlots[ROW_SIZE + i] = i < foodDrinkRow.Count ? foodDrinkRow[i] : default;
+        }
+
+        _hasDisplayedSlots = true;
     }
 
     /// <summary>

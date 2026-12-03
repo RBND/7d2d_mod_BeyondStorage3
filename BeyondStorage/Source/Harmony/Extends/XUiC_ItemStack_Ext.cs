@@ -16,52 +16,41 @@ internal static class XUiC_ItemStack_Ext
 
     private static void SingleDropEvent(XUiC_ItemStack __instance)
     {
-        // Increment call counter immediately at the start to ensure logging consistency
-        long callCount;
-        lock (s_lockObject)
-        {
-            callCount = Interlocked.Increment(ref s_callCounter);
-        }
-
-        // Capture slot state snapshot
-#pragma warning disable IDE0017 // Simplify object initialization
-        var preSnapshot = new SlotSnapshot(__instance);
-#pragma warning restore IDE0017 // Simplify object initialization
-        preSnapshot.OriginalCallCount = callCount;
-        bool lastClicked = __instance.lastClicked;
-
-        // Early validation - check if slot has content
-        if (preSnapshot.IsNullInstance)
+        if (__instance == null)
         {
             return;
         }
 
-        if (preSnapshot.IsEmpty)
+        // Fast pre-check before allocating SlotSnapshot/DragDropAnalyzer
+        var stack = __instance.ItemStack;
+        if (stack == null || stack.IsEmpty())
         {
-            if (!lastClicked)
+            if (!__instance.lastClicked)
             {
                 return;
             }
         }
         else
         {
-            // Analyze drag and drop system state using the new analyzer
-            var dragDropAnalyzer = new DragDropAnalyzer(preSnapshot, __instance);
-
-            // Predict the expected operation type
-            preSnapshot.PredictedOperation = SwapOperationStateMachine.GetPredictedSwapAction(preSnapshot, dragDropAnalyzer.IsDragEmpty, dragDropAnalyzer.DragStackInfo, dragDropAnalyzer.DragPickupLocation);
-
-            if (preSnapshot.PredictedOperation != SwapAction.SwapOrMergeOperation)
+            if (__instance.IsDragAndDrop)
             {
                 return;
             }
 
-            if (preSnapshot.IsDragAndDrop)
+            var dragStack = __instance.xui?.DragAndDropWindow?.CurrentStack;
+            bool isDragEmpty = dragStack == null || dragStack.IsEmpty();
+            if (isDragEmpty)
+            {
+                return;
+            }
+
+            if (!__instance.CanSwap(dragStack))
             {
                 return;
             }
         }
 
+        Interlocked.Increment(ref s_callCounter);
         UIRefreshHelper.LogAndRefreshUI(StackOps.ItemStack_DropSingleItem_Operation, __instance);
     }
 
@@ -201,32 +190,7 @@ internal static class XUiC_ItemStack_Ext
 #endif
     private static void Handle_PartialStackPickup_Event_Postfix(XUiC_ItemStack __instance, SlotSnapshot __state)
     {
-        // Capture post-execution snapshot
-        var postSnapshot = new SlotSnapshot(__instance);
-
-        // Retrieve prefix snapshot for comparison
-        SlotSnapshot preSnapshot = __state;
-        long callCount = s_callCounter;
-
-        string changeInfo = "No_Pre_Snap";
-        if (preSnapshot != null)
-        {
-            // Compare before and after snapshots
-            bool stackChanged = preSnapshot.ItemDescription != postSnapshot.ItemDescription;
-            bool presenceChanged = preSnapshot.IsStackPresent != postSnapshot.IsStackPresent;
-
-            if (stackChanged || presenceChanged)
-            {
-                changeInfo = $" [CHANGED: {preSnapshot.ItemDescription} → {postSnapshot.ItemDescription}]";
-            }
-            else
-            {
-                changeInfo = " [NO_CHANGE]";
-            }
-        }
-#if DEBUG
-        //ModLogger.DebugLog($"{d_MethodName}: END call #{callCount} for {postSnapshot.ToCompactString()}{changeInfo}");
-#endif
+        // UI refresh for storage partial pickups already ran in prefix when valid.
     }
 
     [HarmonyPrefix]
@@ -239,27 +203,25 @@ internal static class XUiC_ItemStack_Ext
 #if DEBUG
         //const string d_MethodName = nameof(Handle_StackShift_Event_Prefix);
 #endif
-        // Capture slot state snapshot
-        var preSnapshot = new SlotSnapshot(__instance);
-
-        long callCount;
-
-        // Thread-safe update of call counter and history
-        lock (s_lockObject)
+        var stack = __instance?.ItemStack;
+        if (stack == null || stack.IsEmpty())
         {
-            callCount = Interlocked.Increment(ref s_callCounter);
-            preSnapshot.OriginalCallCount = callCount;
-            s_currentSnapshot = preSnapshot;
+            lock (s_lockObject)
+            {
+                s_currentSnapshot = null;
+            }
+            return;
         }
 
-#if DEBUG
-        //ModLogger.DebugLog($"{d_MethodName}: call #{callCount} - detected shift operation, pre {preSnapshot}");
-#endif
+        // Capture slot state snapshot
+        var preSnapshot = new SlotSnapshot(__instance);
+        long callCount = Interlocked.Increment(ref s_callCounter);
+        preSnapshot.OriginalCallCount = callCount;
 
-        // Only refresh UI for storage inventory operations
-        if (preSnapshot.IsStorageInventory)
+        // Thread-safe update of snapshot
+        lock (s_lockObject)
         {
-            UIRefreshHelper.LogAndRefreshUI(StackOps.ItemStack_Shift_Operation, __instance);
+            s_currentSnapshot = preSnapshot;
         }
     }
 
@@ -273,10 +235,7 @@ internal static class XUiC_ItemStack_Ext
 #if DEBUG
         //const string d_MethodName = nameof(Handle_StackShift_Event_Postfix);
 #endif
-        // Capture post-execution snapshot
-        var postSnapshot = new SlotSnapshot(__instance);
-
-        SlotSnapshot preSnapshot = null;
+        SlotSnapshot preSnapshot;
 
         // Thread-safe retrieval of prefix snapshot
         lock (s_lockObject)
@@ -285,16 +244,12 @@ internal static class XUiC_ItemStack_Ext
             s_currentSnapshot = null; // Clear current snapshot after use
         }
 
-#if DEBUG
-        //ModLogger.DebugLog($"{d_MethodName}: END call #{callCount} for {preSnapshot?.ToString() ?? "No_Pre_Snap"} ➡️ {postSnapshot}");
-#endif
-
         // Handle Shift+Click logic (move stack between inventories)
-        if (preSnapshot?.IsValid ?? false)
+        if (preSnapshot != null && preSnapshot.IsValid && preSnapshot.IsStackPresent)
         {
             // Because stacks will be merged using this method, and any overspill will be moved to the next available slot,
-            // we can't reliably determine the exact slot where the stack ended up, so whether is's locked or not is not relevant.
-            // All we know is that either the source or destination was maybe a locked storage slot, so we have assume that
+            // we can't reliably determine the exact slot where the stack ended up, so whether it's locked or not is not relevant.
+            // All we know is that either the source or destination was maybe a locked storage slot, so we have to assume that
             // a locked storage slot was involved in this operation.
             UIRefreshHelper.LogAndRefreshUI(StackOps.ItemStack_Shift_Operation, __instance);
         }
@@ -416,60 +371,31 @@ internal static class XUiC_ItemStack_Ext
 #endif
     private static void Handle_Pickup_DropStack_Event_Prefix(XUiC_ItemStack __instance, ref SlotSnapshot __state)
     {
-        // Increment call counter immediately at the start to ensure logging consistency
-        long callCount;
-        lock (s_lockObject)
+        if (__instance == null)
         {
-            callCount = Interlocked.Increment(ref s_callCounter);
+            return;
         }
 
-#if DEBUG
-        //const string d_MethodName = nameof(Handle_Pickup_DropStack_Event_Prefix);
-        //ModLogger.DebugLog($"{d_MethodName}: call #{callCount} STARTED - analyzing swap operation preconditions");
-#endif
+        // Fast exit before allocating SlotSnapshot when not a storage inventory slot
+        if (ItemX.IsPlayerInventory(__instance.StackLocation))
+        {
+            return;
+        }
 
-        // Capture slot state snapshot
-#pragma warning disable IDE0017 // Simplify object initialization
+        long callCount = Interlocked.Increment(ref s_callCounter);
         var preSnapshot = new SlotSnapshot(__instance);
-#pragma warning restore IDE0017 // Simplify object initialization
         preSnapshot.OriginalCallCount = callCount;
 
-        // Early validation - check if slot has content
-        if (preSnapshot.IsNullInstance)
-        {
-            return;
-        }
-
-        // Analyze drag and drop system state using the new analyzer
-        var dragDropAnalyzer = new DragDropAnalyzer(preSnapshot, __instance);
-
-        // Predict the expected operation type
-        preSnapshot.PredictedOperation = SwapOperationStateMachine.GetPredictedSwapAction(preSnapshot, dragDropAnalyzer.IsDragEmpty, dragDropAnalyzer.DragStackInfo, dragDropAnalyzer.DragPickupLocation);
-
-        // Check for early exit conditions
         if (!preSnapshot.IsStackPresent)
         {
-            preSnapshot.IsValid = preSnapshot.IsValid || dragDropAnalyzer.CanSwap;
             return;
         }
 
-        if (!preSnapshot.IsStackPresent && dragDropAnalyzer.IsDragEmpty)
-        {
-            // Both target slot and drag stack are empty - no operation possible
-            return;
-        }
+        var dragDropAnalyzer = new DragDropAnalyzer(preSnapshot, __instance);
+        preSnapshot.PredictedOperation = SwapOperationStateMachine.GetPredictedSwapAction(preSnapshot, dragDropAnalyzer.IsDragEmpty, null, dragDropAnalyzer.DragPickupLocation);
 
         // Store snapshot in per-call state for the postfix
         __state = preSnapshot;
-
-        if (preSnapshot.IsValid && preSnapshot.IsStorageInventory && preSnapshot.PredictedOperation == SwapAction.PickupFromSource)
-        {
-#if DEBUG
-            //ModLogger.DebugLog($"{d_MethodName}: call #{callCount} - detected storage inventory pickup operation, pre {preSnapshot}, dragInfo {dragDropAnalyzer}");
-#endif
-            // Need to refresh UI if this is a storage inventory. The game already does this for player inventory.                
-            UIRefreshHelper.LogAndRefreshUI(StackOps.ItemStack_Pickup_Operation, __instance);
-        }
     }
 
     [HarmonyPostfix]
@@ -479,36 +405,22 @@ internal static class XUiC_ItemStack_Ext
 #endif
     private static void Handle_Pickup_DropStack_Event_Postfix(XUiC_ItemStack __instance, SlotSnapshot __state)
     {
-#if DEBUG
-        //const string d_MethodName = nameof(Handle_Pickup_DropStack_Event_Postfix);
-        //long callCount = s_callCounter;
-        //ModLogger.DebugLog($"{d_MethodName}: call #{callCount} STARTED - analyzing swap operation results");
-#endif
-        // Capture post-execution snapshot
-        var postSnapshot = new SlotSnapshot(__instance);
-
-        // Retrieve prefix snapshot for comparison
         SlotSnapshot preSnapshot = __state;
-
-        if (preSnapshot == null)
+        if (preSnapshot == null || !preSnapshot.IsValid)
         {
             return;
         }
 
-        // Analyze the changes that occurred
-        if (preSnapshot.IsValid)
-        {
-            // Determine swap operation type
-            SwapAction operation = SwapOperationStateMachine.GetActualSwapAction(preSnapshot, postSnapshot);
+        var postSnapshot = new SlotSnapshot(__instance);
+        SwapAction operation = SwapOperationStateMachine.GetActualSwapAction(preSnapshot, postSnapshot);
 
-            if (postSnapshot.IsStorageInventory && (operation == SwapAction.SwapSameItem || operation == SwapAction.SwapDifferentItems || preSnapshot.PredictedOperation == SwapAction.PickupFromSource))
-            {
-#if DEBUG
-                //ModLogger.DebugLog($"{d_MethodName}: call #{callCount} - detected storage inventory swap operation, pre {preSnapshot} predicted_op {preSnapshot.PredictedOperation}, post {postSnapshot} operation {operation}");
-#endif
-                // Need to refresh UI if this is a storage inventory. The game already does this for player inventory.
-                UIRefreshHelper.LogAndRefreshUI(StackOps.ItemStack_Drop_Operation, __instance);
-            }
+        if (postSnapshot.IsStorageInventory && (operation == SwapAction.SwapSameItem || operation == SwapAction.SwapDifferentItems || preSnapshot.PredictedOperation == SwapAction.PickupFromSource))
+        {
+            // Need to refresh UI if this is a storage inventory. The game already does this for player inventory.
+            var stackOp = preSnapshot.PredictedOperation == SwapAction.PickupFromSource
+                ? StackOps.ItemStack_Pickup_Operation
+                : StackOps.ItemStack_Drop_Operation;
+            UIRefreshHelper.LogAndRefreshUI(stackOp, __instance);
         }
     }
 }

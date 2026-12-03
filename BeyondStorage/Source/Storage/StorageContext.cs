@@ -175,10 +175,22 @@ public sealed class StorageContext
         return StorageQueryService.GetAllAvailableItemStacks(this, filter);
     }
 
+    public List<ItemStack> GetCoalescedCraftingStacks()
+    {
+        const string d_MethodName = nameof(GetCoalescedCraftingStacks);
+
+        if (!EnsureValidCache(d_MethodName))
+        {
+            ModLogger.DebugLog($"{d_MethodName}: Cache validation failed, returning empty collection");
+            return CollectionFactory.EmptyItemStackList;
+        }
+
+        return Sources.GetCoalescedCraftingStacks();
+    }
+
     public int GetItemCount(ItemValue itemValue)
     {
         const string d_MethodName = nameof(GetItemCount);
-        var filter = UniqueItemTypes.FromItemValue(itemValue);
 
         if (!EnsureValidCache(d_MethodName))
         {
@@ -205,7 +217,6 @@ public sealed class StorageContext
     public bool HasItem(ItemValue itemValue)
     {
         const string d_MethodName = nameof(HasItem);
-        var filter = UniqueItemTypes.FromItemValue(itemValue);
 
         if (!EnsureValidCache(d_MethodName))
         {
@@ -252,7 +263,6 @@ public sealed class StorageContext
     public int RemoveRemaining(ItemValue itemValue, int stillNeeded, bool ignoreModdedItems = false, IList<ItemStack> gameTrackedRemovedItems = null)
     {
         const string d_MethodName = nameof(RemoveRemaining);
-        var filter = UniqueItemTypes.FromItemValue(itemValue);
 
         if (!EnsureValidCache(d_MethodName))
         {

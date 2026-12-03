@@ -48,6 +48,7 @@ internal sealed class GearsSetting<TConfig, TGears> : IGearsSetting
             {
                 _setConfig(ModConfig.ClientConfig, value);
                 ModConfig.SaveConfig();
+                ConfigReloadHelper.NotifyConfigChanged();
             }
         };
 

@@ -28,9 +28,16 @@ internal static class EntityItemDiscovery
         var includeDrones = processingState.Config.IncludeDrones;
         var configRange = processingState.Config.Range;
 
-        foreach (var entity in entities)
+        if (!includeVehicles && !includeDrones)
         {
-            ProcessEntity(entity, processingState, allowPushToAlliedVehicles, includeVehicles, includeDrones, configRange);
+            return;
+        }
+
+        var configRangeSqr = configRange > 0f ? configRange * configRange : 0f;
+
+        for (int i = 0; i < entities.Count; i++)
+        {
+            ProcessEntity(entities[i], processingState, allowPushToAlliedVehicles, includeVehicles, includeDrones, configRange, configRangeSqr);
         }
 
 #if DEBUG
@@ -67,7 +74,7 @@ internal static class EntityItemDiscovery
         return true;
     }
 
-    private static void ProcessEntity(Entity entity, EntityProcessingState state, bool allowPushToAlliedVehicles, bool includeVehicles, bool includeDrones, float configRange)
+    private static void ProcessEntity(Entity entity, EntityProcessingState state, bool allowPushToAlliedVehicles, bool includeVehicles, bool includeDrones, float configRange, float configRangeSqr)
     {
         //const string d_MethodName = nameof(ProcessEntity);
 
@@ -79,21 +86,21 @@ internal static class EntityItemDiscovery
 
         state.EntitiesProcessed++;
 
-        if (!state.World.IsWithinRange(entity.position, configRange, out float distance))
-        {
-            return;
-        }
-
         if (includeVehicles && entity is EntityVehicle vehicle)
         {
-            ProcessVehicleEntity(vehicle, distance, state, allowPushToAlliedVehicles);
+            if (state.World.IsWithinRangeSqr(vehicle.position, configRange, configRangeSqr, out float distanceSqr))
+            {
+                ProcessVehicleEntity(vehicle, UnityEngine.Mathf.Sqrt(distanceSqr), state, allowPushToAlliedVehicles);
+            }
             return;
         }
 
         if (includeDrones && entity is EntityDrone drone)
         {
-            ProcessDroneEntity(drone, distance, state);
-            return;
+            if (state.World.IsWithinRangeSqr(drone.position, configRange, configRangeSqr, out float distanceSqr))
+            {
+                ProcessDroneEntity(drone, UnityEngine.Mathf.Sqrt(distanceSqr), state);
+            }
         }
     }
 
@@ -117,6 +124,11 @@ internal static class EntityItemDiscovery
         if (vehicle.bag == null || !vehicle.hasStorage())
         {
             return false;
+        }
+
+        if (!state.Config.AllowAlliedStorage)
+        {
+            return vehicle.LocalPlayerIsOwner();
         }
 
         var isLocalPlayerAllowed = vehicle.IsUserAllowed(state.World.InternalLocalUserIdentifier);

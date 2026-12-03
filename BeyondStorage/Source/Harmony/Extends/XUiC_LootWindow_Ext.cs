@@ -1,4 +1,5 @@
 ﻿using System.Linq;
+using BeyondStorage.Configuration;
 using BeyondStorage.Data;
 using BeyondStorage.Game.UI;
 using BeyondStorage.Infrastructure;
@@ -161,6 +162,7 @@ internal static class XUiC_LootWindow_Ext
         //ModLogger.DebugLog($"{d_MethodName}: Refreshing bindings");
 #endif
         __instance?.RefreshBindings();
+        WindowStateManager.GetActiveBackpackWindow()?.RefreshBindings();
 #if DEBUG
         //ModLogger.DebugLog($"{d_MethodName}: Bindings refreshed");
 #endif
@@ -185,6 +187,7 @@ internal static class XUiC_LootWindow_Ext
         //ModLogger.DebugLog($"{d_MethodName}: Refreshing bindings");
 #endif
         __instance?.RefreshBindings();
+        WindowStateManager.GetActiveBackpackWindow()?.RefreshBindings();
 #if DEBUG
         //ModLogger.DebugLog($"{d_MethodName}: Bindings refreshed");
 #endif
@@ -205,7 +208,9 @@ internal static class XUiC_LootWindow_Ext
                 return false; // Skip original method
 
             case "bs_is_any_loot_window_open":
-                _value = WindowStateManager.IsAnyLootWindowOpen() ? "true" : "false";
+                bool showLootPush = WindowStateManager.IsAnyLootWindowOpen()
+                    && (ModConfig.AllowAlliedStorage() || !WorldTools.IsLootableOwnedByOtherPlayer(__instance?.te));
+                _value = showLootPush ? "true" : "false";
                 __result = true;  // This means that the binding name was a known one and we've set the value to whatever the binding resolves to
                 return false; // Skip original method
         }

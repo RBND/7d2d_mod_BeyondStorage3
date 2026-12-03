@@ -22,6 +22,10 @@
           <Description key="bsSettingAllowPushToAlliedVehiclesToolTip"/>
           <Buttons left="Off" right="On"/>
         </Switch>
+        <Switch name="AllowAlliedStorage" displayKey="bsSettingAllowAlliedStorage" type="string" defaultValue="Off">
+          <Description key="bsSettingAllowAlliedStorageToolTip"/>
+          <Buttons left="Off" right="On"/>
+        </Switch>
         <Switch name="ShowUseables" displayKey="bsSettingShowUseables" type="string" defaultValue="On">
           <Description key="bsSettingShowUseablesToolTip"/>
           <Buttons left="Off" right="On"/>

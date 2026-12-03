@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using BeyondStorage.Entities;
 using BeyondStorage.Infrastructure;
 
@@ -24,6 +25,24 @@ public static class ServerUtils
 
         // Server config sync is always on as of 3.1.1 — the serverSyncConfig toggle was removed.
         data.ClientInfo.SendPackage(NetPackageManager.GetPackage<NetPackageBeyondStorageConfig>());
+    }
+
+    public static void BroadcastConfigToClientsIfServer()
+    {
+        var connectionManager = SingletonMonoBehaviour<ConnectionManager>.Instance;
+        if (connectionManager == null || !connectionManager.IsServer || connectionManager.IsSinglePlayer)
+        {
+            return;
+        }
+
+        var mappings = NetPackageManager.PackageMappings;
+        if (mappings == null || Array.IndexOf(mappings, typeof(NetPackageBeyondStorageConfig)) < 0)
+        {
+            return;
+        }
+
+        connectionManager.SendPackage(NetPackageManager.GetPackage<NetPackageBeyondStorageConfig>());
+        ModLogger.DebugLog("Broadcasted updated Beyond Storage config to connected clients.");
     }
 
     private static bool ShouldProcessPlayerSpawn(SPlayerSpawnedInWorldData data)
@@ -119,7 +138,30 @@ public static class ServerUtils
             }
         }
 
+        if (AreLockMapsEqual(lockedDict, TileEntityLocks.LockedTileEntities))
+        {
+            return;
+        }
+
         BroadcastLockedEntitiesUpdate(lockedDict);
+    }
+
+    private static bool AreLockMapsEqual(Dictionary<Vector3i, int> updated, System.Collections.Concurrent.ConcurrentDictionary<Vector3i, int> current)
+    {
+        if (current == null || updated.Count != current.Count)
+        {
+            return false;
+        }
+
+        foreach (var kvp in updated)
+        {
+            if (!current.TryGetValue(kvp.Key, out int existingEntityId) || existingEntityId != kvp.Value)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool TryGetTileEntityPosition(ILockTarget target, out Vector3i position)

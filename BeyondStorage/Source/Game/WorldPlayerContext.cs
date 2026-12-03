@@ -12,7 +12,7 @@ namespace BeyondStorage.Game;
 /// </summary>
 public sealed class WorldPlayerContext
 {
-    private const double DEFAULT_CACHE_DURATION = 2.0;
+    private const double DEFAULT_CACHE_DURATION = 2.5;
     private static readonly ExpiringCache<WorldPlayerContext> s_cache = new(DEFAULT_CACHE_DURATION, nameof(WorldPlayerContext)) { LogCacheUsage = false };
 
     public World World
@@ -176,6 +176,33 @@ public sealed class WorldPlayerContext
     public bool IsWithinRange(Vector3 worldPosition, float range)
     {
         return IsWithinRange(worldPosition, range, out _);
+    }
+
+    /// <summary>
+    /// Checks if a position is within the specified range of the player using squared distance
+    /// to avoid sqrt on out-of-range or non-storage candidates.
+    /// </summary>
+    public bool IsWithinRangeSqr(Vector3 worldPosition, float range, float rangeSqr, out float distanceSqr)
+    {
+        distanceSqr = (PlayerPosition - worldPosition).sqrMagnitude;
+        return range <= 0f || distanceSqr < rangeSqr;
+    }
+
+    /// <summary>
+    /// Fast exact XZ bounding-box range test for a 16x16 chunk against <see cref="PlayerPosition"/>.
+    /// </summary>
+    public bool IsChunkWithinRangeXZ(Chunk chunk, float range, float rangeSqr)
+    {
+        if (range <= 0f)
+        {
+            return true;
+        }
+
+        float minX = chunk.X << 4;
+        float minZ = chunk.Z << 4;
+        float dx = PlayerPosition.x < minX ? minX - PlayerPosition.x : (PlayerPosition.x > minX + 16f ? PlayerPosition.x - (minX + 16f) : 0f);
+        float dz = PlayerPosition.z < minZ ? minZ - PlayerPosition.z : (PlayerPosition.z > minZ + 16f ? PlayerPosition.z - (minZ + 16f) : 0f);
+        return (dx * dx + dz * dz) < rangeSqr;
     }
 
     /// <summary>

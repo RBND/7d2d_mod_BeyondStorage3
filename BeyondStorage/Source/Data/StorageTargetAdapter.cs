@@ -144,7 +144,7 @@ internal class StorageTargetAdapter : IEquatable<StorageTargetAdapter>
     {
         if (!registry.TryGetValue(itemType, out var slots))
         {
-            slots = CollectionFactory.CreateItemStackList();
+            slots = new List<ItemStack>(CollectionFactory.DEFAULT_ITEMTYPE_LIST_CAPACITY);
             registry[itemType] = slots;
         }
 

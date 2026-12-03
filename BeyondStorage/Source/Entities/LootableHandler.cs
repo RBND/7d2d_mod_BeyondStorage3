@@ -16,18 +16,8 @@ public static class LootableHandler
     /// <returns>Array of all ItemStack objects in the lootable, or an empty array if the lootable is null or has no items</returns>
     public static ItemStack[] GetAllSlotItems(TEFeatureStorage lootable)
     {
-        var itemGrid = lootable?.ItemGrid;
-        if (itemGrid == null || itemGrid.Length == 0)
-        {
-            return [];
-        }
-
-        var items = new ItemStack[itemGrid.Length];
-        for (var i = 0; i < itemGrid.Length; i++)
-        {
-            items[i] = itemGrid[i];
-        }
-        return items;
+        var items = lootable?.ItemGrid?.items;
+        return items != null && items.Length > 0 ? items : [];
     }
 
     /// <summary>

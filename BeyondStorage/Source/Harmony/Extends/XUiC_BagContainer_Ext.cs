@@ -82,6 +82,11 @@ internal static class XUiC_BagContainer_Ext
                 _value = WindowStateManager.IsVehicleWindowOpen() ? "true" : "false";
                 __result = true;
                 return false; // Skip original method
+
+            case "bs_can_smart_sort_target":
+                _value = WindowStateManager.CanSmartSortOpenTarget() ? "true" : "false";
+                __result = true;
+                return false; // Skip original method
         }
 
         return true; // Run original method for other bindings

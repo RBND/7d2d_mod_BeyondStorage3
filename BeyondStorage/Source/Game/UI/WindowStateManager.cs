@@ -1,4 +1,5 @@
-﻿using BeyondStorage.Harmony.Components;
+﻿using BeyondStorage.Configuration;
+using BeyondStorage.Harmony.Components;
 using BeyondStorage.Infrastructure;
 using BeyondStorage.Storage;
 
@@ -286,6 +287,37 @@ public static class WindowStateManager
     {
         var lootWindow = GetActiveStorageContainerWindow();
         return lootWindow?.te;
+    }
+
+    /// <summary>
+    /// Returns true when <see cref="ModConfig.AllowAlliedStorage"/> is false and the player currently
+    /// has another player's storage container, vehicle, or drone window open.
+    /// </summary>
+    internal static bool IsOtherPlayerStorageOrVehicleOpenRestricted()
+    {
+        if (ModConfig.AllowAlliedStorage())
+        {
+            return false;
+        }
+
+        var lootWindow = GetActiveStorageContainerWindow();
+        if (lootWindow != null && lootWindow.IsOpen && WorldTools.IsLootableOwnedByOtherPlayer(lootWindow.te))
+        {
+            return true;
+        }
+
+        var bagWindow = GetBagStorageWindow();
+        if (bagWindow != null && bagWindow.IsOpen && WorldTools.IsEntityOwnedByOtherPlayer(bagWindow.Entity))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    internal static bool CanSmartSortOpenTarget()
+    {
+        return !IsOtherPlayerStorageOrVehicleOpenRestricted();
     }
 
     /// <summary>
@@ -683,21 +715,13 @@ public static class WindowStateManager
 
     internal static bool ShowUseablesWindowInternal()
     {
-        const string d_MethodName = nameof(ShowUseablesWindowInternal);
-
         if (!WorldPlayerContext.IsOkQuickCheck())
         {
             return false;
         }
 
-        if (!ValidationHelper.ValidateStorageContext(d_MethodName, out StorageContext context))
-        {
-            ModLogger.DebugLog($"{d_MethodName}: Validation failed, returning");
-            return false;
-        }
-
-        var result = context.Config.ShowUseables;
-        return result;
+        var config = ConfigSnapshot.Current;
+        return config != null ? config.ShowUseables : ModConfig.ClientConfig.showUseables;
     }
 
     internal static string ShowUseablesWindow()

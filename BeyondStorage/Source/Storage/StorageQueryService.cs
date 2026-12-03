@@ -48,14 +48,17 @@ public static class StorageQueryService
             return 0;
         }
 
-        var filter = UniqueItemTypes.FromItemValue(filterItem);
-
-        if (!ValidateParameters(d_MethodName, context, filter))
+        if (!StorageContextFactory.EnsureValidContext(context, d_MethodName))
         {
             return 0;
         }
 
-        return context.Sources.CountCachedItems(filter);
+        if (filterItem.ItemClass == null || filterItem.type <= UniqueItemTypes.EMPTY)
+        {
+            return context.Sources.CountCachedItems(UniqueItemTypes.Unfiltered);
+        }
+
+        return context.Sources.CountCachedItems(filterItem.type);
     }
 
     public static int GetItemCount(StorageContext context, UniqueItemTypes filter)
@@ -80,14 +83,17 @@ public static class StorageQueryService
             return false;
         }
 
-        var filter = UniqueItemTypes.FromItemValue(filterItem);
-
-        if (!ValidateParameters(d_MethodName, context, filter))
+        if (!StorageContextFactory.EnsureValidContext(context, d_MethodName))
         {
             return false;
         }
 
-        return context.Sources.DataStore.AnyItemsLeft(filter);
+        if (filterItem.ItemClass == null || filterItem.type <= UniqueItemTypes.EMPTY)
+        {
+            return context.Sources.DataStore.AnyItemsLeft(UniqueItemTypes.Unfiltered);
+        }
+
+        return context.Sources.DataStore.AnyItemsLeft(filterItem.type);
     }
 
     public static bool HasItem(StorageContext context, UniqueItemTypes filter)

@@ -5,6 +5,8 @@ namespace BeyondStorage.Data;
 public static class CollectionFactory
 {
     public const int DEFAULT_ITEMSTACK_LIST_CAPACITY = 128;
+    public const int DEFAULT_ITEMTYPE_LIST_CAPACITY = 4;
+    public const int DEFAULT_PER_SOURCE_LIST_CAPACITY = 16;
     public const int DEFAULT_STORAGESOURCE_LIST_CAPACITY = 32;
 
     public static List<ItemStack> EmptyItemStackList { get; } = [];

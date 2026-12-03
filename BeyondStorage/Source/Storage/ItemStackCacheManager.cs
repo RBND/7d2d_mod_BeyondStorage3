@@ -9,7 +9,7 @@ namespace BeyondStorage.Storage;
 /// </summary>
 public class ItemStackCacheManager
 {
-    private const double ITEMSTACK_CACHE_DURATION = 0.5;
+    private const double ITEMSTACK_CACHE_DURATION = 1.5;
 
     private static long s_globalInvalidationCounter = 0;
 

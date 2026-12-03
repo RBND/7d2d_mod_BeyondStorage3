@@ -285,19 +285,6 @@ public static class ItemX
         return !IsPlayerInventory(location);
     }
 
-    // Static array of lock property getters for efficient reuse
-    private static readonly System.Func<XUiC_ItemStack, bool>[] s_lockPropertyGetters =
-    [
-        slot => slot.IsLocked,
-        slot => slot.StackLock,
-        slot => slot.AssembleLock,
-        slot => slot.QuestLock,
-        slot => slot.ToolLock,
-        slot => slot.HiddenLock,
-        slot => slot.AttributeLock,
-        slot => slot.UserLockedSlot
-    ];
-
     /// <summary>
     /// Determines if the specified slot has any type of lock applied to it.
     /// Checks all possible lock types including user locks, quest locks, assembly locks, etc.
@@ -311,7 +298,14 @@ public static class ItemX
             return false;
         }
 
-        return s_lockPropertyGetters.Any(getter => getter(slot));
+        return slot.IsLocked ||
+               slot.StackLock ||
+               slot.AssembleLock ||
+               slot.QuestLock ||
+               slot.ToolLock ||
+               slot.HiddenLock ||
+               slot.AttributeLock ||
+               slot.UserLockedSlot;
     }
 
     #endregion
@@ -367,17 +361,8 @@ public static class ItemX
     /// </remarks>
     public static ItemStack[] GetSlotsFromGrid(ItemStackGrid itemGrid)
     {
-        if (itemGrid == null || itemGrid.Length == 0)
-        {
-            return [];
-        }
-
-        var slots = new ItemStack[itemGrid.Length];
-        for (var i = 0; i < itemGrid.Length; i++)
-        {
-            slots[i] = itemGrid[i];
-        }
-        return slots;
+        var items = itemGrid?.items;
+        return items != null && items.Length > 0 ? items : [];
     }
 
     #endregion

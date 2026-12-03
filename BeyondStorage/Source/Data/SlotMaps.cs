@@ -4,14 +4,14 @@ using System.Collections.Generic;
 namespace BeyondStorage.Data;
 
 /// <summary>
-/// Pre-classified slot maps built once at registration and cloned per operation.
+/// Pre-classified slot maps built lazily on demand per scope and cloned per operation.
 /// Separates the slot classification work from StorageTargetAdapter construction.
 /// </summary>
 internal sealed class SlotMaps
 {
-    internal const int DEFAULT_ITEMTYPES_CAPACITY = 1024;
+    internal const int DEFAULT_ITEMTYPES_CAPACITY = 16;
 
-    private readonly int _itemListCapacity = CollectionFactory.DEFAULT_ITEMSTACK_LIST_CAPACITY;
+    private readonly int _itemListCapacity;
 
     private readonly Dictionary<int, List<ItemStack>> _filled;
     private readonly Dictionary<int, List<ItemStack>> _partial;
@@ -21,18 +21,75 @@ internal sealed class SlotMaps
 
     internal SlotMaps(int itemListCapacity)
     {
-        _itemListCapacity = Math.Max(itemListCapacity, CollectionFactory.DEFAULT_ITEMSTACK_LIST_CAPACITY);
+        _itemListCapacity = Math.Min(Math.Max(itemListCapacity, 4), DEFAULT_ITEMTYPES_CAPACITY);
 
-        // This method of initialization directly allocates the correct capacity, which is a speed optimisation strategy
         _filled = new Dictionary<int, List<ItemStack>>(_itemListCapacity);
         _partial = new Dictionary<int, List<ItemStack>>(_itemListCapacity);
         _empty = new List<ItemStack>(_itemListCapacity);
     }
 
     /// <summary>
+    /// Builds a SlotMaps instance for a single <see cref="Storage.ItemScope"/> directly from
+    /// <paramref name="slotData"/>. Only called on demand during Smart Push/Pull operations.
+    /// </summary>
+    internal static SlotMaps BuildForScope(SourceSlotData slotData, Storage.ItemScope scope)
+    {
+        var items = slotData.AllSlots;
+        if (items == null || items.Length == 0)
+        {
+            return new SlotMaps(4);
+        }
+
+        var lockedSlots = slotData.LockedSlots;
+        var itemsLength = items.Length;
+        var lockedLength = lockedSlots?.Length ?? 0;
+        var hasLocks = lockedLength > 0;
+
+        if (scope == Storage.ItemScope.Loadout && !hasLocks)
+        {
+            return new SlotMaps(4);
+        }
+
+        var maps = new SlotMaps(itemsLength);
+
+        for (int i = 0; i < itemsLength; i++)
+        {
+            var stack = items[i];
+            bool isLocked = hasLocks && i < lockedLength && lockedSlots[i];
+
+            switch (scope)
+            {
+                case Storage.ItemScope.All:
+                    maps.RegisterSlot(stack);
+                    break;
+                case Storage.ItemScope.Pushable:
+                    if (!isLocked)
+                    {
+                        maps.RegisterSlot(stack);
+                    }
+                    break;
+                case Storage.ItemScope.Loadout:
+                    if (isLocked && ItemX.IsPopulated(stack))
+                    {
+                        maps.RegisterSlot(stack);
+                    }
+                    break;
+                case Storage.ItemScope.Empty:
+                    if (!ItemX.IsPopulated(stack))
+                    {
+                        maps.RegisterSlot(stack);
+                    }
+                    break;
+            }
+        }
+
+        return maps;
+    }
+
+    /// <summary>
     /// Creates a per-operation copy. The cloned maps share ItemStack references
     /// but have independent list and dictionary structures, allowing safe mutation
-    /// via ReclassifySlot without affecting the registration-time originals.
+    /// via ReclassifySlot without affecting the cached originals.
     /// </summary>
     internal SlotMaps Clone()
     {
@@ -40,7 +97,6 @@ internal sealed class SlotMaps
 
         foreach (var kvp in _filled)
         {
-            // This method of initialization directly allocates the correct capacity, which is a speed optimisation strategy
             var filledList = new List<ItemStack>(kvp.Value);
             filledList.Reverse();
             clone._filled[kvp.Key] = filledList;
@@ -48,14 +104,16 @@ internal sealed class SlotMaps
 
         foreach (var kvp in _partial)
         {
-            // This method of initialization directly allocates the correct capacity, which is a speed optimisation strategy
             var partialList = new List<ItemStack>(kvp.Value);
             partialList.Reverse();
             clone._partial[kvp.Key] = partialList;
         }
 
-        clone._empty.AddRange(_empty);
-        clone._empty.Reverse();
+        if (_empty.Count > 0)
+        {
+            clone._empty.AddRange(_empty);
+            clone._empty.Reverse();
+        }
 
         return clone;
     }
@@ -83,7 +141,7 @@ internal sealed class SlotMaps
         var registry = ItemX.IsFull(slot) ? _filled : _partial;
         if (!registry.TryGetValue(itemType, out var slots))
         {
-            slots = CollectionFactory.CreateItemStackList(_itemListCapacity);
+            slots = new List<ItemStack>(CollectionFactory.DEFAULT_ITEMTYPE_LIST_CAPACITY);
             registry[itemType] = slots;
         }
 

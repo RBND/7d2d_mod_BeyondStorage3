@@ -26,6 +26,8 @@ internal static class XUiC_BagStorageWindowGroup_Ext
 #endif
 
         WindowStateManager.OnBagStorageWindowOpening(__instance);
+        __instance?.GetChildByType<XUiC_BagContainer>()?.RefreshBindings();
+        WindowStateManager.GetActiveBackpackWindow()?.RefreshBindings();
 
 #if DEBUG
         //ModLogger.DebugLog($"{d_MethodName}: End. Bag Storage Window Opened for {__instance.lootContainer?.Name}");
@@ -44,6 +46,7 @@ internal static class XUiC_BagStorageWindowGroup_Ext
 #endif
 
         WindowStateManager.OnBagStorageWindowClosing(__instance);
+        WindowStateManager.GetActiveBackpackWindow()?.RefreshBindings();
 
 #if DEBUG
         //ModLogger.DebugLog($"{d_MethodName}: Bag Storage Window Closed");

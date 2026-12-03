@@ -498,6 +498,14 @@ public static class ModConfig
         return ServerUtils.HasServerConfig ? serverValue : clientValue;
     }
 
+    public static bool AllowAlliedStorage()
+    {
+        bool serverValue = ServerConfig.allowAlliedStorage;
+        bool clientValue = ClientConfig.allowAlliedStorage;
+
+        return ServerUtils.HasServerConfig ? serverValue : clientValue;
+    }
+
     public static bool IncludeDrones()
     {
         bool serverValue = ServerConfig.includeDrones;

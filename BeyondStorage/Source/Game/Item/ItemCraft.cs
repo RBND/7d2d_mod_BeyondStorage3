@@ -30,9 +30,17 @@ public static class ItemCraft
             return shouldReturnInput ? stacks : null;
         }
 
-        ItemX.PurgeInvalidItemStacks(stacks);
+        // Fast in-place purge of invalid player stacks without expensive item name lookups
+        for (int i = stacks.Count - 1; i >= 0; i--)
+        {
+            var stack = stacks[i];
+            if (stack == null || stack.count <= 0 || stack.itemValue == null || stack.itemValue.type <= UniqueItemTypes.EMPTY || stack.itemValue.ItemClass == null)
+            {
+                stacks.RemoveAt(i);
+            }
+        }
 
-        var storageStacks = context.GetAllAvailableItemStacks(UniqueItemTypes.Unfiltered);
+        var storageStacks = context.GetCoalescedCraftingStacks();
         stacks.AddRange(storageStacks);
 
         return stacks;
@@ -89,7 +97,11 @@ public static class ItemCraft
 #if DEBUG
             //ModLogger.DebugLog($"{d_MethodName}: item {itemName}; adding storage count {storageCount} to entityAvailableCount {entityAvailableCount} and setting the window controller IsDirty = true");
 #endif
-            entry.windowGroup.Controller.IsDirty = true;
+            var ctrl = entry.windowGroup?.Controller;
+            if (ctrl != null && !ctrl.IsDirty)
+            {
+                ctrl.IsDirty = true;
+            }
         }
         else
         {

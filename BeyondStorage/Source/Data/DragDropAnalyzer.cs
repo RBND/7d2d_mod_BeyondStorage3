@@ -8,7 +8,10 @@ namespace BeyondStorage.Data;
 /// </summary>
 public class DragDropAnalyzer
 {
-    public string DragStackInfo { get; private set; }
+    private ItemStack _dragStack;
+    private string _dragStackInfo;
+
+    public string DragStackInfo => _dragStackInfo ??= ItemX.Info(_dragStack);
     public bool IsDragEmpty { get; private set; }
     public XUiC_ItemStack.StackLocationTypes DragPickupLocation { get; private set; }
     public bool CanSwap { get; private set; }
@@ -34,7 +37,8 @@ public class DragDropAnalyzer
     private void AnalyzeDragAndDropState(XUiC_ItemStack instance)
     {
         // Initialize default values
-        DragStackInfo = "null:0";
+        _dragStack = null;
+        _dragStackInfo = null;
         IsDragEmpty = true;
         DragPickupLocation = default;
         CanSwap = false;
@@ -43,7 +47,7 @@ public class DragDropAnalyzer
         if (dragAndDrop != null)
         {
             var dragStack = dragAndDrop.CurrentStack;
-            DragStackInfo = ItemX.Info(dragStack);
+            _dragStack = dragStack;
             IsDragEmpty = dragStack?.IsEmpty() ?? true;
             DragPickupLocation = dragAndDrop.PickUpType;
 

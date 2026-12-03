@@ -14,7 +14,7 @@ namespace BeyondStorage.Storage;
 /// </summary>
 public static class StorageContextFactory
 {
-    private const double DEFAULT_CACHE_DURATION = 0.5;
+    private const double DEFAULT_CACHE_DURATION = 1.5;
     private static readonly ExpiringCache<StorageContext> s_contextCache = new(DEFAULT_CACHE_DURATION, nameof(StorageContext));
 
     /// <summary>
