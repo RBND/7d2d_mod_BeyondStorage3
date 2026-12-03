@@ -404,54 +404,86 @@ internal class StorageSourceItemDataStore
 
         foreach (var kvp in byType)
         {
-            var stacks = kvp.Value;
-            int stackCount = stacks.Count;
-            if (stackCount == 0)
-            {
-                continue;
-            }
-
-            ItemStack sample = null;
-            int totalCount = 0;
-            for (int i = 0; i < stackCount; i++)
-            {
-                var stack = stacks[i];
-                if (stack?.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
-                {
-                    sample ??= stack;
-                    totalCount += stack.count;
-                }
-            }
-
-            if (sample == null || totalCount <= 0)
-            {
-                continue;
-            }
-
-            if (stackCount == 1)
-            {
-                coalesced.Add(sample);
-            }
-            else if (!ItemPropertiesCache.GetHasModSlots(sample.itemValue))
-            {
-                coalesced.Add(new ItemStack(sample.itemValue, totalCount));
-            }
-            else
-            {
-                for (int i = 0; i < stackCount; i++)
-                {
-                    var stack = stacks[i];
-                    if (stack?.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty())
-                    {
-                        coalesced.Add(stack);
-                    }
-                }
-            }
+            CoalesceStacksForItemType(kvp.Value, coalesced);
         }
 
         _coalescedCraftingStacks = coalesced;
         _coalescedCraftingStacksDirty = false;
         return coalesced;
+    }
+
+    /// <summary>
+    /// Coalesces every stack registered for a single item type into the output list.
+    /// A lone stack is kept as-is, stacks of a normal item are merged into one stack holding the total
+    /// count, and items with mod slots keep their individual stacks so modded slots are not lost.
+    /// </summary>
+    /// <param name="stacks">All stacks registered for one item type.</param>
+    /// <param name="coalesced">The output list the coalesced stacks are appended to.</param>
+    private static void CoalesceStacksForItemType(List<ItemStack> stacks, List<ItemStack> coalesced)
+    {
+        int stackCount = stacks.Count;
+        if (stackCount == 0)
+        {
+            return;
+        }
+
+        ItemStack sample = null;
+        int totalCount = 0;
+        for (int i = 0; i < stackCount; i++)
+        {
+            var stack = stacks[i];
+            if (IsValidCraftingStack(stack))
+            {
+                sample ??= stack;
+                totalCount += stack.count;
+            }
+        }
+
+        if (sample == null || totalCount <= 0)
+        {
+            return;
+        }
+
+        if (stackCount == 1)
+        {
+            coalesced.Add(sample);
+            return;
+        }
+
+        if (!ItemPropertiesCache.GetHasModSlots(sample.itemValue))
+        {
+            coalesced.Add(new ItemStack(sample.itemValue, totalCount));
+            return;
+        }
+
+        AddValidCraftingStacks(stacks, coalesced);
+    }
+
+    /// <summary>
+    /// Appends every valid stack of an item type to the output list, keeping mod slots intact.
+    /// </summary>
+    /// <param name="stacks">All stacks registered for one item type.</param>
+    /// <param name="coalesced">The output list the valid stacks are appended to.</param>
+    private static void AddValidCraftingStacks(List<ItemStack> stacks, List<ItemStack> coalesced)
+    {
+        for (int i = 0; i < stacks.Count; i++)
+        {
+            var stack = stacks[i];
+            if (IsValidCraftingStack(stack))
+            {
+                coalesced.Add(stack);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns true if the stack can take part in crafting checks: it holds items, has a resolved item
+    /// class, and is not an empty stack.
+    /// </summary>
+    /// <param name="stack">The stack to test.</param>
+    private static bool IsValidCraftingStack(ItemStack stack)
+    {
+        return stack?.count > 0 && stack.itemValue?.ItemClass != null && !stack.itemValue.IsEmpty();
     }
 
     internal int GetFilteredItemCount(int itemType)
