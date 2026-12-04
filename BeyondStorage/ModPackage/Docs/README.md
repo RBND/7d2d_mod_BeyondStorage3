@@ -127,8 +127,10 @@ In vanilla 7 Days to Die, unlocked crates and safes can be opened physically by 
 
 When you read this documentation you will see it mentions "Player crafted storage", and in multiplayer there are two modes depending on the `includeAlliedStorage` setting:
 
-- **Off (Default)**: Beyond Storage 3 checks the recorded owner on each crate, safe, vehicle, and drone. You only remotely craft from, repair from, reload from, or Smart Push/Pull with storage you own, even if an ally's crate is unlocked or shares a PIN. Walking up and opening containers in person still works just like vanilla.
+- **Off (Default)**: Mod checks the recorded owner on each crate, safe, vehicle, and drone. You only remotely craft from, repair from, reload from, or Smart Push/Pull with storage you own, even if an ally's crate is unlocked or shares a PIN. Walking up and opening containers in person still works just like vanilla.
 - **On**: Any unlocked or PIN-shared player-crafted storage in **range** (yours or an ally's) is part of your extended inventory.
+
+Smart Push into an ally's **vehicle** additionally needs the `allowPushToAlliedVehicles` setting to be On. With `includeAlliedStorage` On the allied vehicle is part of your extended inventory, so you can pull from it and craft from it, but Smart Push will not write into it unless `allowPushToAlliedVehicles` allows it. Crates and safes are not affected by `allowPushToAlliedVehicles`.
 
 ### Additional clarifications
 - Something that a real player crafted is "Player crafted storage" (if it's an item you can store things in)
@@ -147,13 +149,13 @@ Enemies - players who are not Allies - don't spawn there at any time.
 Also, Land Claim Blocks prevent enemy damage to your Ally group's blocks.
 
 ### So what can you do to prevent your friend from using items in "your" storage?
-1. Keep `includeAlliedStorage` **Off** (the default) so allies cannot remotely pull from or push to your crates or vehicles through Beyond Storage 3.
+1. Keep `includeAlliedStorage` **Off** (the default) so allies cannot remotely pull from or push to your crates or vehicles.
 2. Lock your storage **with a PIN** and don't share the PIN, so allies cannot open it physically either.
 3. Move the storage out of range, or Disable it from the Inventory Network (which removes it from everyone's extended inventory, including yours).
 4. Do not ally with that player if you don't want to share base access.
 
 ### Short Summary about Multiplayer storage
-Anyone can physically open an unlocked crate in vanilla, while Vehicles and Drones are private unless unlocked or PIN-shared. Beyond Storage 3 keeps remote access owner-only by default (`includeAlliedStorage` Off), and can be switched On in Gears, `modconfig.json`, or `bssetconfig` if your group wants shared remote storage.
+Anyone can physically open an unlocked crate in vanilla, while Vehicles and Drones are private unless unlocked or PIN-shared. Keeps remote access owner-only by default (`includeAlliedStorage` Off), and can be switched On in Gears, `modconfig.json`, or `bssetconfig` if your group wants shared remote storage.
 
 ## Console and Config
 

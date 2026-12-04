@@ -2,12 +2,19 @@
 
 ## Work In Progress
 
-__🚧 WIP v3.4.1__
+__🚧 WIP v3.5.0__
+- TODO: check if Useables processing could be avoided if showUseables is false
 - !! Available on Discord first !! Website releases later.
 - 🤐 Preview channel members already have all these features, which you can also get access to if you like this update message...
 
 
 ## History
+
+__🚀 Released v3.4.2__
+- ✅ Added: includeAlliedStorage config setting to include or exclude allied owned storage into the storage network. Contributed by RobotsNeverDie aka RBND.
+- ✨ Changed: Performance optimisation when using range > 0. Contributed by RobotsNeverDie aka RBND.
+- ✨ Changed: Performance optimisation when enumerating stored items, especially helpful in multiplayer. Contributed by RobotsNeverDie aka RBND.
+- ✨ Changed: Slight performance optimisation for Useables window. Contributed by RobotsNeverDie aka RBND.
 
 __🚀 Released v3.4.0__
 - ♻ Fixed: Smart push / pull loadout buttons no longer missing from the Backpack and Loot windows with game V3.4

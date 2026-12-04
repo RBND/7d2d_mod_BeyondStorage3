@@ -1,6 +1,6 @@
 {
     "metaDescription": "DEFAULTS Configuration file for Beyond Storage mod package",
-    "version": "3.4.1",
+    "version": "3.4.2",
     "range": 0.0,
     "includeDrones": true,
     "includeVehicles": true,
