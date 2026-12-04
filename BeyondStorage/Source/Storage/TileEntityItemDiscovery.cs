@@ -227,6 +227,7 @@ internal static class TileEntityItemDiscovery
 
     private static bool ShouldProcessWorkstation(TileEntityWorkstation workstation)
     {
+        // This code block is uncommented, which means that working workstations found in the wild will also be included in the storage network.
         //if (!workstation.IsPlayerPlaced)
         //{
         //    return false;
