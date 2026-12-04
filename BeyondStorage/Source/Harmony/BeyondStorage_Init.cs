@@ -1,4 +1,6 @@
-﻿using System.Reflection;
+﻿using System;
+using System.Collections.Generic;
+using System.Reflection;
 using BeyondStorage.Caching;
 using BeyondStorage.Configuration;
 using BeyondStorage.Data;
@@ -7,16 +9,14 @@ using BeyondStorage.Game.Item;
 using BeyondStorage.Game.Ranged;
 using BeyondStorage.Game.Recipe;
 using BeyondStorage.Game.UI;
+using BeyondStorage.Harmony;
 using BeyondStorage.Harmony.Components;
 using BeyondStorage.Infrastructure;
 using BeyondStorage.Multiplayer;
 using BeyondStorage.Storage;
 using BeyondStorage.Storage.SmartSorting;
-
-
-#if DEBUG
 using HarmonyLib.Tools;
-#endif
+
 
 namespace BeyondStorage;
 
@@ -41,11 +41,18 @@ public class BeyondStorageMod : IModApi
         s_mod_assembly_path = modInstance.Path;
         ModConfig.LoadConfig();
         s_modInstance = modInstance;
+
+        // 7 Days To Die 3.5.0 reworked the game Log API and the Harmony wrapper shipped with the
+        // game still calls the removed Log.Error(string) overload. That turns every Harmony error
+        // into a MissingMethodException which aborts mod init and hides the real error.
+        // Take over Harmony's log channel first so the real error survives. (see HarmonyLogBridge)
+        HarmonyLogBridge.Install();
+
         var harmony = new HarmonyLib.Harmony(GetType().ToString());
 #if DEBUG
         HarmonyFileLog.Enabled = true;
 #endif
-        harmony.PatchAll(Assembly.GetExecutingAssembly());
+        ApplyPatches(harmony, Assembly.GetExecutingAssembly());
 
         ExcludeCacheLoggers();
 
@@ -66,6 +73,65 @@ public class BeyondStorageMod : IModApi
         //      - Player disconnects from server YOU'RE hosting
         // NOT called when YOU disconnect
         // ModEvents.PlayerDisconnected.RegisterHandler(EventsUtil.PlayerDisconnected);
+    }
+
+    /// <summary>
+    /// Applies every Harmony patch class found in the given assembly.
+    /// <para>
+    /// Harmony's <c>PatchAll(Assembly)</c> aborts the whole batch as soon as a single patch class
+    /// fails, so one patch that no longer matches the game disables the entire mod. Applying the
+    /// classes one by one keeps the rest of the mod alive and reports exactly which class failed.
+    /// </para>
+    /// </summary>
+    private static void ApplyPatches(HarmonyLib.Harmony harmony, Assembly assembly)
+    {
+        foreach (var patchClass in GetPatchClasses(assembly))
+        {
+            try
+            {
+                harmony.PatchAll(patchClass);
+            }
+            catch (Exception e)
+            {
+                var detail = e is HarmonyLib.HarmonyException harmonyException && harmonyException.InnerException != null
+                    ? $"{harmonyException.InnerException.GetType().Name}: {harmonyException.InnerException.Message}"
+                    : e.Message;
+
+                ModLogger.Error($"Harmony patch failed for {patchClass.FullName}: {detail}", e);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns every type of the assembly that carries a Harmony patch.
+    /// </summary>
+    private static IEnumerable<Type> GetPatchClasses(Assembly assembly)
+    {
+        foreach (var type in HarmonyLib.AccessTools.GetTypesFromAssembly(assembly))
+        {
+            if (HasHarmonyPatchAttribute(type))
+            {
+                yield return type;
+            }
+        }
+    }
+
+    private static bool HasHarmonyPatchAttribute(Type type)
+    {
+        if (type.GetCustomAttributes(typeof(HarmonyLib.HarmonyPatch), false).Length > 0)
+        {
+            return true;
+        }
+
+        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            if (method.GetCustomAttributes(typeof(HarmonyLib.HarmonyPatch), false).Length > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void ExcludeCacheLoggers()

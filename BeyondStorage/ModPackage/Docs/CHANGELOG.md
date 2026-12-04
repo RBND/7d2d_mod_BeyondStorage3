@@ -3,6 +3,8 @@
 ## Work In Progress
 
 __🚧 WIP v3.5.0__
+- ♻ Fixed: Compatibility with game V3.5.0 - the Harmony wrapper shipped with the game still calls the removed `Log.Error(string)` overload, so any Harmony error aborted mod startup and hid the real cause. The mod now forwards Harmony log messages itself.
+- ✨ Changed: Harmony patch classes are applied individually, so a single patch that no longer matches the game no longer disables the whole mod
 - TODO: check if Useables processing could be avoided if showUseables is false
 - !! Available on Discord first !! Website releases later.
 - 🤐 Preview channel members already have all these features, which you can also get access to if you like this update message...

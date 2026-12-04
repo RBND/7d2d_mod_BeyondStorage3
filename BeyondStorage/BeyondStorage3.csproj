@@ -130,6 +130,7 @@
     <Compile Include="Source\Harmony\Commands\ConsoleCmdBsSetConfig.cs" />
     <Compile Include="Source\Harmony\Commands\ConsoleCmdBsShowConfig.cs" />
     <Compile Include="Source\Harmony\BeyondStorage_Init.cs" />
+    <Compile Include="Source\Harmony\HarmonyLogBridge.cs" />
     <Compile Include="Source\Harmony\Extends\ItemActionRepair_Ext.cs" />
     <Compile Include="Source\Harmony\Extends\TEFeatureSignable_Ext.cs" />
     <Compile Include="Source\Harmony\Patches\ItemActionAttack_Patch.cs" />
