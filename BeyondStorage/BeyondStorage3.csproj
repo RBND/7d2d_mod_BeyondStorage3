@@ -115,6 +115,7 @@
     <Compile Include="Source\Storage\TransferTargets\TransferAdapterServer.cs" />
     <Compile Include="Source\Storage\TransferTargets\SmartPushMobileTargetAdapter.cs" />
     <Compile Include="Source\Storage\TransferTargets\SmartPushStationaryTargetAdapter.cs" />
+    <Compile Include="Source\Storage\TransferTargets\SmartPushTargetFilter.cs" />
     <Compile Include="Source\Storage\TransferTargets\ITransferAdapter.cs" />
     <Compile Include="Source\Storage\SmartSorting\SmartTransferOperation.cs" />
     <Compile Include="Source\Storage\StorageFilter.cs" />

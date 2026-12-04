@@ -18,8 +18,6 @@ internal static class TileEntityItemDiscovery
         var processingState = new TileEntityProcessingState(context);
         var chunks = context.WorldPlayerContext.ChunkCacheCopy;
         var world = processingState.World;
-        var range = processingState.Config.Range;
-        var rangeSqr = range > 0f ? range * range : 0f;
 
         for (int i = 0; i < chunks.Count; i++)
         {
@@ -30,12 +28,12 @@ internal static class TileEntityItemDiscovery
                 continue;
             }
 
-            if (range > 0f && !world.IsChunkWithinRangeXZ(chunk, range, rangeSqr))
+            if (processingState.Range > 0f && !world.IsChunkWithinRangeXZ(chunk, processingState.Range, processingState.RangeSqr))
             {
                 continue;
             }
 
-            ProcessChunk(chunk, processingState, rangeSqr);
+            ProcessChunk(chunk, processingState);
         }
 
 #if DEBUG
@@ -43,7 +41,7 @@ internal static class TileEntityItemDiscovery
 #endif
     }
 
-    private static void ProcessChunk(Chunk chunk, TileEntityProcessingState state, float rangeSqr)
+    private static void ProcessChunk(Chunk chunk, TileEntityProcessingState state)
     {
         state.ChunksProcessed++;
 
@@ -55,15 +53,15 @@ internal static class TileEntityItemDiscovery
 
         for (int i = 0; i < tileEntityList.Count; i++)
         {
-            ProcessTileEntity(tileEntityList[i], state, rangeSqr);
+            ProcessTileEntity(tileEntityList[i], state);
         }
     }
 
-    private static void ProcessTileEntity(TileEntity tileEntity, TileEntityProcessingState state, float rangeSqr)
+    private static void ProcessTileEntity(TileEntity tileEntity, TileEntityProcessingState state)
     {
         state.TileEntitiesProcessed++;
 
-        if (!ShouldProcessTileEntity(tileEntity, state, rangeSqr, out float distanceSqr))
+        if (!ShouldProcessTileEntity(tileEntity, state, out float distanceSqr))
         {
             return;
         }
@@ -72,7 +70,7 @@ internal static class TileEntityItemDiscovery
         ProcessValidTileEntity(tileEntity, state, distance);
     }
 
-    private static bool ShouldProcessTileEntity(TileEntity tileEntity, TileEntityProcessingState state, float rangeSqr, out float distanceSqr)
+    private static bool ShouldProcessTileEntity(TileEntity tileEntity, TileEntityProcessingState state, out float distanceSqr)
     {
         distanceSqr = 0f;
 
@@ -92,7 +90,7 @@ internal static class TileEntityItemDiscovery
         var tileEntityWorldPos = tileEntity.ToWorldPos();
 
         // Early squared-distance range check to avoid sqrt and unnecessary processing
-        if (!state.World.IsWithinRangeSqr(tileEntityWorldPos, state.Config.Range, rangeSqr, out distanceSqr))
+        if (!state.World.IsWithinRangeSqr(tileEntityWorldPos, state.Range, state.RangeSqr, out distanceSqr))
         {
             return false;
         }
@@ -129,7 +127,7 @@ internal static class TileEntityItemDiscovery
             }
         }
 
-        if (!state.Config.IncludeAlliedStorage &&
+        if (!state.IncludeAlliedStorage &&
             WorldTools.IsTileEntityOwnedByOtherPlayer(tileEntity, state.World.InternalLocalUserIdentifier))
         {
             return true;

@@ -16,6 +16,11 @@ internal class TileEntityProcessingState
     public readonly int PlayerId;
     public readonly bool HasLockedEntities;
 
+    // Discovery configuration, resolved once per pass
+    public readonly bool IncludeAlliedStorage;
+    public readonly float Range;
+    public readonly float RangeSqr;
+
     // Chunk processing stats
     public int ChunksProcessed = 0;
     public int NullChunks = 0;
@@ -41,5 +46,9 @@ internal class TileEntityProcessingState
         World = context.WorldPlayerContext;
         PlayerId = World.PlayerEntityId;
         HasLockedEntities = TileEntityLocks.LockedTileEntities.Count > 0;
+
+        IncludeAlliedStorage = Config.IncludeAlliedStorage;
+        Range = Config.Range;
+        RangeSqr = Range > 0f ? Range * Range : 0f;
     }
 }

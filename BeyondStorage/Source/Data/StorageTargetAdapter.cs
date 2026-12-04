@@ -265,4 +265,12 @@ internal class StorageTargetAdapter : IEquatable<StorageTargetAdapter>
 
         return result;
     }
+
+    /// <summary>
+    /// Returns the vehicle backing this target, or null when the target is not a vehicle.
+    /// </summary>
+    internal EntityVehicle GetVehicle()
+    {
+        return _source is StorageSourceAdapter<EntityVehicle> vehicleSource ? vehicleSource.StorageSource : null;
+    }
 }

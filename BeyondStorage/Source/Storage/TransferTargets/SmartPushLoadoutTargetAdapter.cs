@@ -9,5 +9,7 @@ internal class SmartPushLoadoutTargetAdapter : ITransferAdapter
         => nameof(SmartPushLoadoutTargetAdapter);
 
     IReadOnlyList<StorageTargetAdapter> ITransferAdapter.GetAdapters(StorageContext context)
-        => context.GetClosestStorageAdapters(StorageAdapterAllowLists.SmartPushMobileAdapters, ItemScope.Loadout);
+        => SmartPushTargetFilter.ExcludeAlliedVehicles(
+            context,
+            context.GetClosestStorageAdapters(StorageAdapterAllowLists.SmartPushMobileAdapters, ItemScope.Loadout));
 }

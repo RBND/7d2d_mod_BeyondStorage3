@@ -22,22 +22,14 @@ internal static class EntityItemDiscovery
         var processingState = new EntityProcessingState(context);
         var entities = GameManager.Instance.World.Entities.list;
 
-        // Cache configuration values
-        var allowPushToAlliedVehicles = processingState.Config.AllowPushToAlliedVehicles;
-        var includeVehicles = processingState.Config.IncludeVehicles;
-        var includeDrones = processingState.Config.IncludeDrones;
-        var configRange = processingState.Config.Range;
-
-        if (!includeVehicles && !includeDrones)
+        if (!processingState.IncludeVehicles && !processingState.IncludeDrones)
         {
             return;
         }
 
-        var configRangeSqr = configRange > 0f ? configRange * configRange : 0f;
-
         for (int i = 0; i < entities.Count; i++)
         {
-            ProcessEntity(entities[i], processingState, allowPushToAlliedVehicles, includeVehicles, includeDrones, configRange, configRangeSqr);
+            ProcessEntity(entities[i], processingState);
         }
 
 #if DEBUG
@@ -74,7 +66,7 @@ internal static class EntityItemDiscovery
         return true;
     }
 
-    private static void ProcessEntity(Entity entity, EntityProcessingState state, bool allowPushToAlliedVehicles, bool includeVehicles, bool includeDrones, float configRange, float configRangeSqr)
+    private static void ProcessEntity(Entity entity, EntityProcessingState state)
     {
         //const string d_MethodName = nameof(ProcessEntity);
 
@@ -86,18 +78,18 @@ internal static class EntityItemDiscovery
 
         state.EntitiesProcessed++;
 
-        if (includeVehicles && entity is EntityVehicle vehicle)
+        if (state.IncludeVehicles && entity is EntityVehicle vehicle)
         {
-            if (state.World.IsWithinRangeSqr(vehicle.position, configRange, configRangeSqr, out float distanceSqr))
+            if (state.World.IsWithinRangeSqr(vehicle.position, state.Range, state.RangeSqr, out float distanceSqr))
             {
-                ProcessVehicleEntity(vehicle, UnityEngine.Mathf.Sqrt(distanceSqr), state, allowPushToAlliedVehicles);
+                ProcessVehicleEntity(vehicle, UnityEngine.Mathf.Sqrt(distanceSqr), state);
             }
             return;
         }
 
-        if (includeDrones && entity is EntityDrone drone)
+        if (state.IncludeDrones && entity is EntityDrone drone)
         {
-            if (state.World.IsWithinRangeSqr(drone.position, configRange, configRangeSqr, out float distanceSqr))
+            if (state.World.IsWithinRangeSqr(drone.position, state.Range, state.RangeSqr, out float distanceSqr))
             {
                 ProcessDroneEntity(drone, UnityEngine.Mathf.Sqrt(distanceSqr), state);
             }
@@ -106,11 +98,11 @@ internal static class EntityItemDiscovery
 
     #region Vehicle Processing
 
-    private static void ProcessVehicleEntity(EntityVehicle vehicle, float distance, EntityProcessingState state, bool allowPushToAlliedVehicles)
+    private static void ProcessVehicleEntity(EntityVehicle vehicle, float distance, EntityProcessingState state)
     {
         state.VehiclesProcessed++;
 
-        if (!ShouldProcessVehicle(vehicle, state, allowPushToAlliedVehicles))
+        if (!ShouldProcessVehicle(vehicle, state))
         {
             return;
         }
@@ -118,7 +110,23 @@ internal static class EntityItemDiscovery
         ProcessVehicleItems(vehicle, distance, state);
     }
 
-    private static bool ShouldProcessVehicle(EntityVehicle vehicle, EntityProcessingState state, bool allowPushToAlliedVehicles)
+    /// <summary>
+    /// Decides whether a vehicle becomes part of the local player's storage network.
+    /// </summary>
+    /// <remarks>
+    /// The vehicle rules mirror the crate rules used by <see cref="TileEntityItemDiscovery"/>:
+    /// with allied storage excluded only vehicles the local player owns are part of the network,
+    /// and with it included a vehicle joins the network when the local player can open it -
+    /// unlocked or PIN shared, the same access rule the crate path applies.
+    /// The single player check comes first because <see cref="WorldTools.IsSinglePlayer"/> means
+    /// "this is the server and no remote client is connected": it is the only point at which it is
+    /// known that there are no allies to share with, so the allied storage option does not apply
+    /// there and the normal access rule is used instead. The value is resolved once per pass and
+    /// cached on the processing state, so it cannot change between two vehicles of the same pass.
+    /// Whether Smart Push may write into an allied vehicle is decided separately, by the
+    /// allowPushToAlliedVehicles option, when the push targets are resolved.
+    /// </remarks>
+    private static bool ShouldProcessVehicle(EntityVehicle vehicle, EntityProcessingState state)
     {
         // Check if vehicle has storage
         if (vehicle.bag == null || !vehicle.hasStorage())
@@ -126,22 +134,22 @@ internal static class EntityItemDiscovery
             return false;
         }
 
-        if (!state.Config.IncludeAlliedStorage)
+        // No other players are connected: there are no allies to share storage with, so the
+        // normal access rules apply and the allied storage option has no meaning here.
+        if (state.IsSinglePlayer)
+        {
+            return vehicle.IsUserAllowed(state.World.InternalLocalUserIdentifier);
+        }
+
+        // Allied storage excluded: only vehicles owned by the local player are part of the
+        // network, even when they are unlocked or PIN shared.
+        if (!state.IncludeAlliedStorage)
         {
             return vehicle.LocalPlayerIsOwner();
         }
 
-        var isLocalPlayerAllowed = vehicle.IsUserAllowed(state.World.InternalLocalUserIdentifier);
-
-        if (WorldTools.IsSinglePlayer() || !allowPushToAlliedVehicles)
-        {
-            return isLocalPlayerAllowed;
-        }
-
-        // allowPushToAlliedVehicles == true; multi-player-game == true;
-        var isAlliedVehicle = state.World.IsAlliedOwner(vehicle.GetOwner());
-
-        return isLocalPlayerAllowed || isAlliedVehicle;
+        // Allied storage included: same access rule the crate path uses - unlocked or PIN shared.
+        return state.World.CanAccessLockable(vehicle);
     }
 
     private static int ProcessVehicleItems(EntityVehicle vehicle, float distance, EntityProcessingState state)
