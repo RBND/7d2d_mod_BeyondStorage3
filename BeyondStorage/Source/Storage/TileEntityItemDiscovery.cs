@@ -233,7 +233,7 @@ internal static class TileEntityItemDiscovery
         //    return false;
         //}
 
-        return true;
+        return workstation != null;
     }
 
     private static void ProcessWorkstationItems(TileEntityWorkstation workstation, float distance, TileEntityProcessingState state)
