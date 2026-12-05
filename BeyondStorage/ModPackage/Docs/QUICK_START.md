@@ -175,6 +175,9 @@ That will make the Smart Push and Pull buttons from Beyond Storage invisible, so
 - For v2.5.x mod series: Compatibility code copied (with permission) from Jakmeister999's Enhanced HUD (V2.3) mod
 - The 7 Days to Die community for their support and contributions
 
+## Contributors
+- [RobotsNeverDie](https://github.com/RBND/) for the includeAlliedStorage config setting and supporting code, as well as performance optimisations for multi-player
+ 
 ## License
 This mod is licensed under the [Apache-2.0 License](https://www.apache.org/licenses/LICENSE-2.0.html). See the [LICENSE.txt](https://github.com/superguru/7d2d_mod_BeyondStorage3/blob/master/LICENSE.txt) for details.
 
