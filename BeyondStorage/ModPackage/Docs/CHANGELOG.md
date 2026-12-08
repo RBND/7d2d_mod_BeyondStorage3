@@ -4,6 +4,7 @@
 
 __🚧 WIP v3.5.0__
 - ♻ Fixed: Compatibility with game V3.5.0 - the Harmony wrapper shipped with the game still calls the removed `Log.Error(string)` overload, so any Harmony error aborted mod startup and hid the real cause. The mod now forwards Harmony log messages itself.
+- ♻ Fixed: Resolved `Log.Error` overload dynamically in `ModLogger` so a single build works across v3.4, v3.5.0 server (`Log.Error(string, string, SdtdErrorCodes?)`), and v3.5.0 client (`Log.Error(string)`) without `MissingMethodException`.
 - ✨ Changed: Harmony patch classes are applied individually, so a single patch that no longer matches the game no longer disables the whole mod
 - TODO: check if Useables processing could be avoided if showUseables is false
 - !! Available on Discord first !! Website releases later.
