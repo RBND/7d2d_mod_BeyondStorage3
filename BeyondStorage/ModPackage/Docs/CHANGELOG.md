@@ -3,7 +3,7 @@
 ## Work In Progress
 
 __🚧 WIP v3.5.2__
-- ♻ Fixed: Resolved `Log.Error` overload dynamically in `ModLogger` so a single build works across v3.4, v3.5.0 server (`Log.Error(string, string, SdtdErrorCodes?)`), and v3.5.0 client (`Log.Error(string)`) without `MissingMethodException`.
+- ♻ Fixed: Resolved `Log.Error` overload dynamically in `ModLogger` so a single build works across v3.4, v3.5.0 server (`Log.Error(string, string, SdtdErrorCodes?)`), and v3.5.0 client (`Log.Error(string)`) without `MissingMethodException` (falling back to `Log.Warning` once-warned if no compatible overload is found), and deduplicated `HarmonyLogBridge`'s overload check onto `ModLogger.HasLegacyErrorOverload`.
 - TODO: check if Useables processing could be avoided if showUseables is false
 - !! Available on Discord first !! Website releases later.
 - 🤐 Preview channel members already have all these features, which you can also get access to if you like this update message...

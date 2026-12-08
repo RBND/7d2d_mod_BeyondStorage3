@@ -7,101 +7,106 @@ namespace BeyondStorage.Infrastructure;
 
 public static class ModLogger
 {
-    private const int LegacyErrorParamCount = 1;
-    private const int ExtendedErrorParamCount = 3;
-    private const int ExtendedErrorThirdParamIndex = 2;
-
     private static string s_prefix = "";
-    private static readonly MethodInfo s_logErrorMethod;
-    private static readonly int s_logErrorParamCount;
-    private static readonly Type s_logErrorThirdParamType;
+    private static bool s_hasLegacyErrorOverload;
+    private static bool s_errorFallbackWarned;
+    private static readonly Action<string> s_logError = ResolveLogError();
 
-    static ModLogger()
+    internal static bool HasLegacyErrorOverload => s_hasLegacyErrorOverload;
+
+    private static Action<string> ResolveLogError()
     {
-        s_logErrorMethod = ResolveLogErrorMethod(out s_logErrorParamCount, out s_logErrorThirdParamType);
-    }
-
-    private static MethodInfo ResolveLogErrorMethod(out int paramCount, out Type thirdParamType)
-    {
-        Type logType = typeof(Log);
-
-        // v3.4 and v3.5.0 client expose Log.Error(string); v3.5.0 server build 27073400 replaced it with
-        // Log.Error(string _txt, string _context = null, Nullable<SdtdErrorCodes> _errorCode = null).
-        MethodInfo legacy = logType.GetMethod(
-            nameof(Log.Error),
-            BindingFlags.Public | BindingFlags.Static,
-            null,
-            [typeof(string)],
-            null);
-        if (legacy != null)
+        try
         {
-            paramCount = LegacyErrorParamCount;
-            thirdParamType = null;
-            return legacy;
-        }
+            Type logType = typeof(Log);
 
-        MethodInfo[] methods = logType.GetMethods(BindingFlags.Public | BindingFlags.Static);
-        foreach (MethodInfo method in methods)
-        {
-            if (!string.Equals(method.Name, nameof(Log.Error), StringComparison.Ordinal))
+            // 3.4.x and 3.5.0 client expose Log.Error(string); 3.5.0 server build 27073400 removed it
+            // in favour of Log.Error(string _txt, string _context = null, SdtdErrorCodes? _errorCode = null).
+            MethodInfo legacy = logType.GetMethod(
+                nameof(Log.Error),
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                [typeof(string)],
+                null);
+            if (legacy != null)
             {
-                continue;
+                s_hasLegacyErrorOverload = true;
+                return (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), legacy);
             }
 
-            ParameterInfo[] parameters = method.GetParameters();
-            if (parameters.Length != ExtendedErrorParamCount)
-            {
-                continue;
-            }
+            s_hasLegacyErrorOverload = false;
 
-            Type p0 = parameters[0].ParameterType;
-            Type p1 = parameters[1].ParameterType;
-            Type p2 = parameters[ExtendedErrorThirdParamIndex].ParameterType;
-            if (p0 == typeof(string) && p1 == typeof(string) && !p2.IsByRef)
+            foreach (MethodInfo method in logType.GetMethods(BindingFlags.Public | BindingFlags.Static))
             {
-                paramCount = ExtendedErrorParamCount;
-                thirdParamType = p2;
-                return method;
+                if (!string.Equals(method.Name, nameof(Log.Error), StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                ParameterInfo[] parameters = method.GetParameters();
+                if (parameters.Length == 3
+                    && parameters[0].ParameterType == typeof(string)
+                    && parameters[1].ParameterType == typeof(string)
+                    && !parameters[2].ParameterType.IsByRef)
+                {
+                    return msg => method.Invoke(null, [msg, null, null]);
+                }
             }
         }
+        catch (Exception)
+        {
+            s_hasLegacyErrorOverload = false;
+            return null;
+        }
 
-        paramCount = 0;
-        thirdParamType = null;
         return null;
     }
 
     private static void InvokeLogError(string message)
     {
-        if (s_logErrorMethod == null)
+        if (s_logError != null)
         {
-            Log.Warning(message);
-            return;
+            try
+            {
+                s_logError(message);
+                return;
+            }
+            catch (Exception e)
+            {
+                WarnErrorFallbackOnce(e.InnerException?.Message ?? e.Message);
+            }
+        }
+        else
+        {
+            WarnErrorFallbackOnce("no compatible Log.Error overload found");
         }
 
         try
         {
-            if (s_logErrorParamCount == LegacyErrorParamCount)
-            {
-                s_logErrorMethod.Invoke(null, [message]);
-                return;
-            }
-
-            if (s_logErrorParamCount == ExtendedErrorParamCount)
-            {
-                bool isNonNullableValueType = s_logErrorThirdParamType != null
-                    && s_logErrorThirdParamType.IsValueType
-                    && Nullable.GetUnderlyingType(s_logErrorThirdParamType) == null;
-                object thirdArg = isNonNullableValueType ? Activator.CreateInstance(s_logErrorThirdParamType) : null;
-                s_logErrorMethod.Invoke(null, [message, null, thirdArg]);
-                return;
-            }
+            Log.Warning(message);
         }
         catch (Exception)
         {
-            // Fall back to Log.Warning so logging never throws back into callers or HarmonyLogBridge.
+            return;
+        }
+    }
+
+    private static void WarnErrorFallbackOnce(string reason)
+    {
+        if (s_errorFallbackWarned)
+        {
+            return;
         }
 
-        Log.Warning(message);
+        s_errorFallbackWarned = true;
+        try
+        {
+            Log.Warning($"{Prefix}(Warn) Log.Error unavailable, logging errors as warnings ({reason}).");
+        }
+        catch (Exception)
+        {
+            return;
+        }
     }
 
     private static string Prefix
