@@ -8,10 +8,12 @@ namespace BeyondStorage.Harmony;
 /// <summary>
 /// Works around a breaking change in the 7 Days To Die 3.5.0 log API.
 /// <para>
-/// 3.5.0 removed <c>Log.Error(string)</c> and replaced it with
-/// <c>Log.Error(string, string, SdtdErrorCodes?)</c> and <c>Log.Error(string, LoggerData&amp;)</c>.
+/// The 3.5.0 dedicated server build (27073400) removed <c>Log.Error(string)</c> and replaced it with
+/// <c>Log.Error(string, string, SdtdErrorCodes?)</c> and <c>Log.Error(string, LoggerData&amp;)</c>,
+/// while the 3.5.0 client build (27152767) retains <c>Log.Error(string)</c> alongside
+/// <c>Log.Error(string, string, SdtdErrorCodes)</c> and <c>Log.Error(string, LoggerData&amp;)</c>.
 /// The Harmony wrapper that ships with the game (<c>Mods/0_TFP_Harmony</c>, TfpHarmony v1.1.0.4)
-/// was not rebuilt for that change and still calls the removed <c>Log.Error(string)</c> overload
+/// was not rebuilt for that change and still calls <c>Log.Error(string)</c>
 /// when it forwards a Harmony log message to the game log.
 /// </para>
 /// <para>
@@ -36,7 +38,7 @@ public static class HarmonyLogBridge
     public static bool Installed { get; private set; }
 
     /// <summary>
-    /// Installs the bridge when the running game uses the reworked Log API.
+    /// Installs the bridge when the running game no longer exposes <c>Log.Error(string)</c>.
     /// Does nothing on game versions where the stock Harmony wrapper still works.
     /// </summary>
     public static void Install()
@@ -48,9 +50,9 @@ public static class HarmonyLogBridge
 
         try
         {
-            if (!GameLogApiChanged())
+            if (ModLogger.HasLegacyErrorOverload)
             {
-                // 3.4.0 and older: Log.Error(string) still exists, the stock wrapper works fine.
+                // 3.4.x and 3.5.0 client builds expose Log.Error(string), so the stock wrapper works fine.
                 return;
             }
 
@@ -73,21 +75,6 @@ public static class HarmonyLogBridge
         {
             ModLogger.Warning($"Could not install the Harmony log bridge: {e.Message}");
         }
-    }
-
-    /// <summary>
-    /// True when the running game no longer exposes <c>Log.Error(string)</c> (7 Days To Die 3.5.0+).
-    /// </summary>
-    private static bool GameLogApiChanged()
-    {
-        var legacyOverload = typeof(Log).GetMethod(
-            "Error",
-            BindingFlags.Public | BindingFlags.Static,
-            null,
-            new[] { typeof(string) },
-            null);
-
-        return legacyOverload == null;
     }
 
     private static void OnHarmonyMessageReceived(object sender, Logger.LogEventArgs args)
