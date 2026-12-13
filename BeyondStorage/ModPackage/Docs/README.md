@@ -193,7 +193,7 @@ The mod can also be configured by editing `Mods/BeyondStorage3/modconfig.json`
 |                           |         | belonging to allies                                        |
 |                           |         | Only works if includeVehicles is On                        |
 +---------------------------+---------+------------------------------------------------------------+
-| includeAlliedStorage      | Off     | When Off, only remotely access crates, vehicles, and       |
+| includeAlliedStorage      | On      | When Off, only remotely access crates, vehicles, and       |
 |                           |         | drones you own (even if unlocked or PIN-shared).           |
 |                           |         | Physical opening stays vanilla.                            |
 +---------------------------+---------+------------------------------------------------------------+
