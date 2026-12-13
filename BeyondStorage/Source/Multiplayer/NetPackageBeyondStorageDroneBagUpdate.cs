@@ -90,6 +90,11 @@ public class NetPackageBeyondStorageDroneBagUpdate : NetPackage
 
         bool isServer = SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer;
 
+        if (!IsAuthorized(drone))
+        {
+            return;
+        }
+
 #if DEBUG
         ModLogger.DebugLog($"NetPackageBeyondStorageDroneBagUpdate: {(isServer ? "Server" : "Client")} received bag update for drone {droneId} from senderId {senderId} ({bagData.Length}B)");
 #endif
@@ -115,14 +120,51 @@ public class NetPackageBeyondStorageDroneBagUpdate : NetPackage
         // bagData stream position is now at EOF) isn't recycled into another queue.
         if (isServer)
         {
+            // The sender id decides who is excluded from the rebroadcast, so use the authoritative
+            // value from the connection rather than the payload field.
+            int senderEntityId = Sender.entityId;
+
             var rebroadcast = NetPackageManager.GetPackage<NetPackageBeyondStorageDroneBagUpdate>()
-                                            .Setup(drone, senderId);
+                                            .Setup(drone, senderEntityId);
             var cm = SingletonMonoBehaviour<ConnectionManager>.Instance;
-            int recipientCount = (cm.Clients?.List.Count ?? 0) - (senderId == -1 ? 0 : 1);
-            cm.SendPackage(rebroadcast, _onlyClientsAttachedToAnEntity: false, -1, senderId);
+            int recipientCount = (cm.Clients?.List.Count ?? 0) - (senderEntityId == -1 ? 0 : 1);
+            cm.SendPackage(rebroadcast, _onlyClientsAttachedToAnEntity: false, -1, senderEntityId);
 #if DEBUG
-            ModLogger.DebugLog($"NetPackageBeyondStorageDroneBagUpdate: Rebroadcasting drone {droneId} bag ({rebroadcast.BagDataSizeBytes}B) from server to ~{recipientCount} client(s) (excluding senderId {senderId})");
+            ModLogger.DebugLog($"NetPackageBeyondStorageDroneBagUpdate: Rebroadcasting drone {droneId} bag ({rebroadcast.BagDataSizeBytes}B) from server to ~{recipientCount} client(s) (excluding senderId {senderEntityId})");
 #endif
         }
+    }
+
+    /// <summary>
+    /// Returns true when this update may be applied to <paramref name="drone"/>.
+    /// </summary>
+    /// <remarks>
+    /// The server is authoritative for the bag, so it rejects a claimed sender id that is not the
+    /// actual sender - that id decides who is excluded from the rebroadcast - and rejects a sender
+    /// that is not allowed to use the storage, so a forged update cannot overwrite the bag for
+    /// everyone. Both checks pass on a client, where the server already authorised the snapshot it
+    /// rebroadcast.
+    /// </remarks>
+    private bool IsAuthorized(EntityDrone drone)
+    {
+        if (SingletonMonoBehaviour<ConnectionManager>.Instance.IsServer && Sender == null)
+        {
+            ModLogger.Warning($"NetPackageBeyondStorageDroneBagUpdate: Rejected bag update for drone {droneId} - package carries no sender");
+            return false;
+        }
+
+        if (!ValidEntityIdForSender(senderId))
+        {
+            ModLogger.Warning($"NetPackageBeyondStorageDroneBagUpdate: Rejected bag update for drone {droneId} - claimed senderId {senderId} does not match the sending client");
+            return false;
+        }
+
+        if (!BagUpdateAuthorization.IsSenderAllowedToModifyBag(Sender, drone, out string denialReason))
+        {
+            ModLogger.Warning($"NetPackageBeyondStorageDroneBagUpdate: Rejected bag update for drone {droneId} from {Sender}: {denialReason}");
+            return false;
+        }
+
+        return true;
     }
 }

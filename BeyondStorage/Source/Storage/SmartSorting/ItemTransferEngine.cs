@@ -148,7 +148,7 @@ internal static class ItemTransferEngine
 
             ModLogger.DebugLog($"{methodName}: {state}");
 
-            var anyPulled = OnSmartPullCompleted(methodName, context, state, loadout);
+            var anyPulled = OnSmartPullCompleted(methodName, context, state);
             return anyPulled;
         }
     }
@@ -173,19 +173,13 @@ internal static class ItemTransferEngine
         return localisationKey;
     }
 
-    private static bool OnSmartPullCompleted(string methodName, StorageContext context, StorageOperationState state, IStorageSource loadout)
+    private static bool OnSmartPullCompleted(string methodName, StorageContext context, StorageOperationState state)
     {
         int stackCount = state.StackCount;
         if (stackCount <= 0)
         {
             return false;
         }
-
-        // Give the loadout a chance to do any cross-cutting post-batch work (e.g. the
-        // dedicated-server vehicle bag broadcast) after the batch is committed but
-        // before we tear down the storage context. The loadout is the destination
-        // for a pull, so its bag is the one that just changed.
-        loadout?.FinaliseBulkChange();
 
         string localisationKey = GetSmartPullResultLocalisationKey(stackCount);
 
@@ -232,15 +226,22 @@ internal static class ItemTransferEngine
             ModLogger.DebugLog($"{methodName}: Found {targets.Count} target storages, proceeding");
 #endif
             var state = new StorageOperationState(source.GetName(), SmartTransferOperation.Push);
+            var modifiedTargets = new HashSet<StorageTargetAdapter>();
 
-PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: false);
-        PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: true);
+            PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: false, modifiedTargets);
+            PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: true, modifiedTargets);
 
-        ModLogger.DebugLog($"{methodName}: {state}");
+            ModLogger.DebugLog($"{methodName}: {state}");
 
-        var anyPushed = OnSmartPushCompleted(methodName, context, state, source);
-        return anyPushed;
-    }
+            // Every storage whose bag changed has to be finalised, whether or not the batch was
+            // notable enough to produce a notification: the stack bookkeeping below only drives the
+            // tooltip, and a batch that moves items without emptying or freeing up a full stack
+            // still has to reach the server.
+            FinaliseBulkChanges(source, modifiedTargets);
+
+            var anyPushed = OnSmartPushCompleted(methodName, context, state);
+            return anyPushed;
+        }
     }
 
     private static string GetSmartPushResultLocalisationKey(int stackCount, int storageCount)
@@ -274,7 +275,7 @@ PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: fa
         return localisationKey;
     }
 
-    private static bool OnSmartPushCompleted(string methodName, StorageContext context, StorageOperationState state, IStorageSource source)
+    private static bool OnSmartPushCompleted(string methodName, StorageContext context, StorageOperationState state)
     {
         int stackCount = state.StackCount;
         int storageCount = state.StorageCount;
@@ -283,11 +284,6 @@ PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: fa
         {
             return false;
         }
-
-        // Give the source a chance to do any cross-cutting post-batch work (e.g. the
-        // dedicated-server vehicle bag broadcast) after the batch is committed but
-        // before we tear down the storage context.
-        source?.FinaliseBulkChange();
 
         string localisationKey = GetSmartPushResultLocalisationKey(stackCount, storageCount);
 
@@ -357,6 +353,8 @@ PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: fa
         {
             loadout.MarkModified();
         }
+
+        FinaliseBulkChanges(loadout, modifiedSources);
     }
 
     private static void PushSourceItemsToTarget<S>(
@@ -364,7 +362,8 @@ PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: fa
         StorageOperationState state,
         StorageSourceAdapter<S> source,
         IReadOnlyList<StorageTargetAdapter> targets,
-        bool allowPushToEmpty) where S : class
+        bool allowPushToEmpty,
+        HashSet<StorageTargetAdapter> modifiedTargets) where S : class
     {
         // Re-read each pass so slots emptied in the partial-fill pass are naturally
         // excluded from the empty-fill pass without extra filtering.
@@ -400,7 +399,7 @@ PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: fa
                     continue;
                 }
 
-                PushToTarget(state, source, sourceSlot, target, itemType, allowPushToEmpty, maxStackSize, ref sourceSlotRemaining);
+                PushToTarget(state, source, sourceSlot, target, itemType, allowPushToEmpty, maxStackSize, ref sourceSlotRemaining, modifiedTargets);
             }
         }
     }
@@ -477,7 +476,8 @@ PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: fa
         int itemType,
         bool allowPushToEmpty,
         int maxStackSize,
-        ref int sourceSlotRemaining) where S : class
+        ref int sourceSlotRemaining,
+        HashSet<StorageTargetAdapter> modifiedTargets) where S : class
     {
         var originalItemType = ItemX.ItemTypeOf(sourceSlot);
         int transferCount = 0;
@@ -529,8 +529,36 @@ PushSourceItemsToTarget(methodName, state, source, targets, allowPushToEmpty: fa
 
             source.MarkModified();
             target.MarkModified();
+            modifiedTargets.Add(target);
 
             state.RecordTransfer(target, sourceSlot, originalItemType, initialStackSize, currentStackSize, maxStackSize, transferCount);
+        }
+    }
+
+    /// <summary>
+    /// Finalises every storage whose bag changed during a batch, exactly once per storage.
+    /// </summary>
+    /// <remarks>
+    /// This runs unconditionally, before the notification bookkeeping decides whether the batch was
+    /// notable enough to show a tooltip. Finalisation is what carries a vehicle or drone bag to the
+    /// server and the other clients, so it must never depend on the tooltip heuristics: a batch that
+    /// moves items without emptying a stack or freeing up a full one still changed the bags.
+    /// The counterpart storages are finalised first because for a push they are the targets that
+    /// received the items, which is the case the vehicle/drone broadcast exists for.
+    /// </remarks>
+    /// <param name="primary">The push source or pull loadout of the batch</param>
+    /// <param name="modifiedCounterparts">The targets (push) or sources (pull) that actually changed</param>
+    private static void FinaliseBulkChanges(IStorageSource primary, HashSet<StorageTargetAdapter> modifiedCounterparts)
+    {
+        foreach (var modified in modifiedCounterparts)
+        {
+            modified.FinaliseBulkChange();
+        }
+
+        // The primary storage is only touched when something actually moved.
+        if (modifiedCounterparts.Count > 0)
+        {
+            primary?.FinaliseBulkChange();
         }
     }
 }

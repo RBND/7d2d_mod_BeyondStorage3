@@ -259,6 +259,16 @@ internal class StorageTargetAdapter : IEquatable<StorageTargetAdapter>
         _source?.MarkModified();
     }
 
+    /// <summary>
+    /// Invokes the bulk change finaliser of the underlying storage source. Called once at the end
+    /// of a batch for every storage that actually changed, so a vehicle or drone can push its
+    /// final bag state to the server and to the other clients.
+    /// </summary>
+    public void FinaliseBulkChange()
+    {
+        _source?.FinaliseBulkChange();
+    }
+
     internal bool IsSameSource(IStorageSource other)
     {
         var result = _source.Equals(other);
