@@ -2,15 +2,19 @@
 
 ## Work In Progress
 
-__🚧 WIP v3.5.0__
-- ♻ Fixed: Compatibility with game V3.5.0 - the Harmony wrapper shipped with the game still calls the removed `Log.Error(string)` overload, so any Harmony error aborted mod startup and hid the real cause. The mod now forwards Harmony log messages itself.
-- ✨ Changed: Harmony patch classes are applied individually, so a single patch that no longer matches the game no longer disables the whole mod
+__🚧 WIP v3.5.2__
 - TODO: check if Useables processing could be avoided if showUseables is false
 - !! Available on Discord first !! Website releases later.
 - 🤐 Preview channel members already have all these features, which you can also get access to if you like this update message...
 
 
 ## History
+
+__🚀 Released v3.5.1__
+- ♻ Fixed: Compatibility with game V3.5.0 - the Harmony wrapper shipped with the game still calls the removed `Log.Error(string)` overload, so any Harmony error aborted mod startup and hid the real cause. The mod now forwards Harmony log messages itself.
+- ✨ Changed: Harmony patch classes are applied individually, so a single patch that no longer matches the game no longer disables the whole mod
+- ✨ Changed: The new includeAlliedStorage now defaults to true for improved backwards compatibility
+- ♻ Fixed: Vehicle bag updates after pushing to it might not update in multi-player games (regression since mod v3.3.2)
 
 __🚀 Released v3.4.2__
 - ✅ Added: includeAlliedStorage config setting to include or exclude allied owned storage into the storage network. Contributed by RobotsNeverDie aka RBND.
